@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#6d28d9" />
+  <title>Airavoto Owner Cloud</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="scanlines"></div>
+  <div id="connect-view" class="connect-wrap">
+    <div class="connect-brand"><div class="brand-mark">A</div><div><span class="eyebrow">AIRAVOTO / CLOUD</span><h1>Owner Command</h1></div></div>
+    <section class="connect-panel"><div><span class="eyebrow purple">SECURE LINK</span><h2>Connect your gaming cafe</h2><p>Paste the API key copied from POS â†’ Settings â†’ Cloud Connection.</p></div><div class="connect-form"><input id="api-key" type="password" placeholder="airavoto_xxxxxxxxxxxxxxxxx" autocomplete="off" /><button id="connect-button">Connect</button></div><p id="error" class="error" hidden></p></section>
+  </div>
+  <div id="app-view" class="app-shell" hidden>
+    <aside class="sidebar">
+      <div class="side-brand"><div class="brand-mark">A</div><div><span class="eyebrow">AIRAVOTO</span><b>OWNER CLOUD</b></div></div>
+      <div class="side-status"><span class="pulse"></span><span id="connection-label">POS CONNECTED</span></div>
+      <nav class="nav"><div class="nav-label">COMMAND</div><button class="nav-item active" data-page="overview"><span>âŒ‚</span> Overview</button><button class="nav-item" data-page="sales"><span>â†—</span> Sales</button><button class="nav-item" data-page="sessions"><span>â—‰</span> Gaming Sessions</button><button class="nav-item" data-page="memberships"><span>â—‡</span> Memberships</button><div class="nav-label">OPERATIONS</div><button class="nav-item" data-page="food"><span>â—†</span> Food Sales</button><button class="nav-item" data-page="expenses"><span>âˆ’</span> Expenses</button><button class="nav-item" data-page="inventory"><span>â–¦</span> Inventory</button><button class="nav-item" data-page="reports"><span>â–¤</span> Reports</button><button class="nav-item" data-page="retention"><span>â†º</span> Customer Retention</button><div class="nav-label">SYSTEM</div><button class="nav-item" data-page="settings"><span>âš™</span> Settings</button></nav>
+      <div class="side-bottom"><div class="side-cafe" id="side-cafe">Airavoto Gaming</div><button id="disconnect-button" class="side-link">â†ª Disconnect</button></div>
+    </aside>
+    <nav class="mobile-bottom-nav" aria-label="Mobile navigation"><button class="mobile-nav-item active" data-page="overview"><span>⌂</span><small>Home</small></button><button class="mobile-nav-item" data-page="sessions"><span>◉</span><small>Sessions</small></button><button class="mobile-more-trigger" id="mobile-more-trigger" aria-expanded="false"><span>•••</span><small>More</small></button></nav><div class="mobile-more-menu" id="mobile-more-menu" hidden><div class="mobile-more-head"><span class="eyebrow">COMMAND MENU</span><button id="mobile-more-close" aria-label="Close menu">×</button></div><div class="mobile-more-grid"><button class="mobile-more-item" data-page="sales">↗<small>Sales</small></button><button class="mobile-more-item" data-page="memberships">◇<small>Memberships</small></button><button class="mobile-more-item" data-page="food">◆<small>Food Sales</small></button><button class="mobile-more-item" data-page="expenses">−<small>Expenses</small></button><button class="mobile-more-item" data-page="inventory">▦<small>Inventory</small></button><button class="mobile-more-item" data-page="reports">▤<small>Reports</small></button><button class="mobile-more-item" data-page="retention">↺<small>Retention</small></button><button class="mobile-more-item" data-page="settings">⚙<small>Settings</small></button></div></div>
+    <main class="main-content">
+      <header class="topbar"><div><span class="eyebrow purple" id="page-kicker">LIVE OWNER VIEW</span><h2 id="page-title">Overview</h2></div><div class="top-actions"><select id="store-select" class="store-select" aria-label="Select store"><option value="all">All Stores</option></select><span id="sync-time" class="sync-time">Not synced</span><button id="refresh-button" class="ghost">Refresh data</button></div></header>
+      <div id="page-content"></div>
+      <footer><span>AIRAVOTO GAMING</span><span>Private owner console Â· <span id="footer-status">Local connection</span></span></footer>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
