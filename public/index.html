@@ -6,25 +6,65 @@
   <meta name="theme-color" content="#6d28d9" />
   <title>Airavoto Owner Cloud</title>
   <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/auth-preview.css" />
+  <script src="/auth-preview.js" defer></script>
 </head>
 <body>
   <div class="scanlines"></div>
-  <div id="connect-view" class="connect-wrap">
+  <main id="auth-view" class="auth-shell">
+    <section class="auth-showcase" aria-label="Airavoto Owner Cloud">
+      <div class="auth-brand"><div class="brand-mark">A</div><div><span class="eyebrow">AIRAVOTO / CLOUD</span><b>OWNER COMMAND</b></div></div>
+      <div class="showcase-copy"><span class="showcase-kicker"><i></i> OWNER CLOUD · PREVIEW</span><h1>One console.<br><em>Every game floor.</em></h1><p>A clearer view of your gaming cafe, from daily sales to live sessions and operations.</p></div>
+      <div class="showcase-orbit" aria-hidden="true"><div class="orbit-ring orbit-ring-one"></div><div class="orbit-ring orbit-ring-two"></div><div class="orbit-core"><span>A</span></div><div class="orbit-chip chip-sales"><small>TODAY SALES</small><b>₹ 28,450</b><i>+12.8%</i></div><div class="orbit-chip chip-live"><span class="pulse"></span> 18 STATIONS LIVE</div><div class="orbit-chip chip-sessions"><small>ACTIVE SESSIONS</small><b>24</b></div></div>
+      <div class="showcase-foot"><span>OWNER INSIGHTS</span><span>POS · SALES · OPERATIONS</span></div>
+    </section>
+    <section class="auth-main">
+      <div class="auth-topline"><span class="preview-pill"><i></i> VISUAL PREVIEW</span><span class="auth-top-note">Account access is not active yet</span></div>
+      <div class="auth-card">
+        <div class="auth-card-head"><span class="eyebrow purple">YOUR OWNER WORKSPACE</span><h2 id="auth-title">Welcome back</h2><p id="auth-subtitle">Sign in to continue to your owner dashboard.</p></div>
+        <div class="auth-tabs" role="tablist" aria-label="Account options"><button type="button" class="auth-tab active" id="tab-login" role="tab" aria-selected="true">Sign in</button><button type="button" class="auth-tab" id="tab-signup" role="tab" aria-selected="false">Create account</button></div>
+        <div id="auth-preview-note" class="auth-preview-note" role="note"><b>Preview only</b><span>Do not enter a real password or verification code. Nothing here is sent or saved.</span></div>
+        <form method="dialog" id="login-form" class="auth-form" autocomplete="off">
+          <label for="login-username">USERNAME</label><div class="auth-input-wrap"><span aria-hidden="true">@</span><input id="login-username" name="username" placeholder="Your username" autocomplete="off" /></div>
+          <div class="auth-label-row"><label for="login-password">PASSWORD</label><button type="button" class="text-button" id="show-forgot">Forgot password?</button></div><div class="auth-input-wrap"><span aria-hidden="true">⌑</span><input id="login-password" name="password" type="password" placeholder="Enter your password" autocomplete="new-password" /></div>
+          <button type="submit" class="auth-submit">Sign in <span>→</span></button><p id="login-status" class="auth-status" aria-live="polite"></p>
+        </form>
+        <form method="dialog" id="signup-email-form" class="auth-form" hidden autocomplete="off">
+          <label for="signup-email">OWNER EMAIL</label><div class="auth-input-wrap"><span aria-hidden="true">✉</span><input id="signup-email" name="email" type="email" placeholder="you@example.com" autocomplete="off" /></div>
+          <p class="field-hint">A verification step is shown here for the planned email-confirmation flow.</p><button type="submit" class="auth-submit">Continue with email <span>→</span></button><p id="signup-email-status" class="auth-status" aria-live="polite"></p>
+        </form>
+        <form method="dialog" id="signup-details-form" class="auth-form" hidden autocomplete="off">
+          <div class="step-heading"><button type="button" class="back-button" id="signup-back" aria-label="Back to email">←</button><div><span class="step-count">STEP 2 OF 2</span><h3>Verify and create your account</h3></div></div>
+          <label for="signup-code">EMAIL VERIFICATION CODE</label><div class="auth-input-wrap"><span aria-hidden="true">#</span><input id="signup-code" name="code" inputmode="numeric" placeholder="6-digit code" autocomplete="off" /></div><div class="auth-two-col"><div><label for="signup-name">FULL NAME</label><div class="auth-input-wrap"><span aria-hidden="true">✦</span><input id="signup-name" name="name" placeholder="Your name" autocomplete="off" /></div></div><div><label for="signup-username">USERNAME</label><div class="auth-input-wrap"><span aria-hidden="true">@</span><input id="signup-username" name="username" placeholder="Choose a username" autocomplete="off" /></div></div></div>
+          <label for="signup-password">CREATE PASSWORD</label><div class="auth-input-wrap"><span aria-hidden="true">⌑</span><input id="signup-password" name="password" type="password" placeholder="At least 8 characters" autocomplete="new-password" /></div><button type="submit" class="auth-submit">Create account <span>→</span></button><p id="signup-details-status" class="auth-status" aria-live="polite"></p>
+        </form>
+        <form method="dialog" id="forgot-email-form" class="auth-form" hidden autocomplete="off">
+          <div class="step-heading"><button type="button" class="back-button" id="forgot-back" aria-label="Back to sign in">←</button><div><span class="step-count">ACCOUNT RECOVERY</span><h3>Reset your password</h3></div></div><p class="form-intro">Enter your account email to see the secure code-and-reset flow.</p><label for="forgot-email">ACCOUNT EMAIL</label><div class="auth-input-wrap"><span aria-hidden="true">✉</span><input id="forgot-email" name="email" type="email" placeholder="you@example.com" autocomplete="off" /></div><button type="submit" class="auth-submit">Continue <span>→</span></button><p id="forgot-email-status" class="auth-status" aria-live="polite"></p>
+        </form>
+        <form method="dialog" id="forgot-reset-form" class="auth-form" hidden autocomplete="off">
+          <div class="step-heading"><button type="button" class="back-button" id="reset-back" aria-label="Back to email">←</button><div><span class="step-count">ACCOUNT RECOVERY</span><h3>Choose a new password</h3></div></div><label for="reset-code">EMAIL VERIFICATION CODE</label><div class="auth-input-wrap"><span aria-hidden="true">#</span><input id="reset-code" name="code" inputmode="numeric" placeholder="6-digit code" autocomplete="off" /></div><label for="reset-password">NEW PASSWORD</label><div class="auth-input-wrap"><span aria-hidden="true">⌑</span><input id="reset-password" name="password" type="password" placeholder="Choose a new password" autocomplete="new-password" /></div><button type="submit" class="auth-submit">Set new password <span>→</span></button><p id="forgot-reset-status" class="auth-status" aria-live="polite"></p>
+        </form>
+        <div class="auth-divider"><span>OR</span></div><button type="button" id="show-api-key" class="api-link-button"><span class="key-icon">⌘</span><span><b>Use existing POS API key</b><small>Continue with the current dashboard connection</small></span><span class="api-arrow">→</span></button>
+      </div>
+      <div class="auth-footer"><span>© AIRAVOTO GAMING</span><span>PRIVATE OWNER CONSOLE</span></div>
+    </section>
+  </main>
+  <div id="connect-view" class="connect-wrap" hidden>
     <div class="connect-brand"><div class="brand-mark">A</div><div><span class="eyebrow">AIRAVOTO / CLOUD</span><h1>Owner Command</h1></div></div>
-    <section class="connect-panel"><div><span class="eyebrow purple">SECURE LINK</span><h2>Connect your gaming cafe</h2><p>Paste the API key copied from POS â†’ Settings â†’ Cloud Connection.</p></div><div class="connect-form"><input id="api-key" type="password" placeholder="airavoto_xxxxxxxxxxxxxxxxx" autocomplete="off" /><button id="connect-button">Connect</button></div><p id="error" class="error" hidden></p></section>
+    <section class="connect-panel"><div><span class="eyebrow purple">SECURE LINK</span><h2>Connect your gaming cafe</h2><p>Paste the API key copied from POS → Settings → Cloud Connection.</p></div><div class="connect-form"><input id="api-key" type="password" placeholder="airavoto_xxxxxxxxxxxxxxxxx" autocomplete="off" /><button id="connect-button">Connect</button></div><p id="error" class="error" hidden></p><button type="button" id="back-to-auth" class="back-to-auth">← Back to account preview</button></section>
   </div>
   <div id="app-view" class="app-shell" hidden>
     <aside class="sidebar">
       <div class="side-brand"><div class="brand-mark">A</div><div><span class="eyebrow">AIRAVOTO</span><b>OWNER CLOUD</b></div></div>
       <div class="side-status"><span class="pulse"></span><span id="connection-label">POS CONNECTED</span></div>
-      <nav class="nav"><div class="nav-label">COMMAND</div><button class="nav-item active" data-page="overview"><span>âŒ‚</span> Overview</button><button class="nav-item" data-page="sales"><span>â†—</span> Sales</button><button class="nav-item" data-page="sessions"><span>â—‰</span> Gaming Sessions</button><button class="nav-item" data-page="memberships"><span>â—‡</span> Memberships</button><div class="nav-label">OPERATIONS</div><button class="nav-item" data-page="food"><span>â—†</span> Food Sales</button><button class="nav-item" data-page="expenses"><span>âˆ’</span> Expenses</button><button class="nav-item" data-page="inventory"><span>â–¦</span> Inventory</button><button class="nav-item" data-page="reports"><span>â–¤</span> Reports</button><button class="nav-item" data-page="retention"><span>â†º</span> Customer Retention</button><div class="nav-label">SYSTEM</div><button class="nav-item" data-page="settings"><span>âš™</span> Settings</button></nav>
-      <div class="side-bottom"><div class="side-cafe" id="side-cafe">Airavoto Gaming</div><button id="disconnect-button" class="side-link">â†ª Disconnect</button></div>
+      <nav class="nav"><div class="nav-label">COMMAND</div><button class="nav-item active" data-page="overview"><span>⌂</span> Overview</button><button class="nav-item" data-page="sales"><span>↗</span> Sales</button><button class="nav-item" data-page="sessions"><span>◉</span> Gaming Sessions</button><button class="nav-item" data-page="memberships"><span>◇</span> Memberships</button><div class="nav-label">OPERATIONS</div><button class="nav-item" data-page="food"><span>◆</span> Food Sales</button><button class="nav-item" data-page="expenses"><span>−</span> Expenses</button><button class="nav-item" data-page="inventory"><span>▦</span> Inventory</button><button class="nav-item" data-page="reports"><span>▤</span> Reports</button><button class="nav-item" data-page="retention"><span>↺</span> Customer Retention</button><div class="nav-label">SYSTEM</div><button class="nav-item" data-page="settings"><span>⚙</span> Settings</button></nav>
+      <div class="side-bottom"><div class="side-cafe" id="side-cafe">Airavoto Gaming</div><button id="disconnect-button" class="side-link">↪ Disconnect</button></div>
     </aside>
     <nav class="mobile-bottom-nav" aria-label="Mobile navigation"><button class="mobile-nav-item active" data-page="overview"><span>⌂</span><small>Home</small></button><button class="mobile-nav-item" data-page="sessions"><span>◉</span><small>Sessions</small></button><button class="mobile-more-trigger" id="mobile-more-trigger" aria-expanded="false"><span>•••</span><small>More</small></button></nav><div class="mobile-more-menu" id="mobile-more-menu" hidden><div class="mobile-more-head"><span class="eyebrow">COMMAND MENU</span><button id="mobile-more-close" aria-label="Close menu">×</button></div><div class="mobile-more-grid"><button class="mobile-more-item" data-page="sales">↗<small>Sales</small></button><button class="mobile-more-item" data-page="memberships">◇<small>Memberships</small></button><button class="mobile-more-item" data-page="food">◆<small>Food Sales</small></button><button class="mobile-more-item" data-page="expenses">−<small>Expenses</small></button><button class="mobile-more-item" data-page="inventory">▦<small>Inventory</small></button><button class="mobile-more-item" data-page="reports">▤<small>Reports</small></button><button class="mobile-more-item" data-page="retention">↺<small>Retention</small></button><button class="mobile-more-item" data-page="settings">⚙<small>Settings</small></button></div></div>
     <main class="main-content">
       <header class="topbar"><div><span class="eyebrow purple" id="page-kicker">LIVE OWNER VIEW</span><h2 id="page-title">Overview</h2></div><div class="top-actions"><select id="store-select" class="store-select" aria-label="Select store"><option value="all">All Stores</option></select><span id="sync-time" class="sync-time">Not synced</span><button id="refresh-button" class="ghost">Refresh data</button></div></header>
       <div id="page-content"></div>
-      <footer><span>AIRAVOTO GAMING</span><span>Private owner console Â· <span id="footer-status">Local connection</span></span></footer>
+      <footer><span>AIRAVOTO GAMING</span><span>Private owner console · <span id="footer-status">Local connection</span></span></footer>
     </main>
   </div>
   <script src="/app.js"></script>
