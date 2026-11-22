@@ -3,13 +3,37 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const port = Number(process.env.PORT || 10000);
 const dataFile = path.join(__dirname, "data", "snapshot.json");
-const pool = process.env.DATABASE_URL ? (await import("pg")).default.Pool : null;
-const db = pool ? new pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } }) : null;
+const b2Env = {
+  endpoint: process.env.B2_ENDPOINT?.trim(),
+  region: process.env.B2_REGION?.trim(),
+  bucket: process.env.B2_BUCKET?.trim(),
+  keyId: process.env.B2_KEY_ID?.trim(),
+  applicationKey: process.env.B2_APPLICATION_KEY?.trim(),
+};
+const missingB2 = Object.entries(b2Env)
+  .filter(([, value]) => !value)
+  .map(([name]) => ({ endpoint: "B2_ENDPOINT", region: "B2_REGION", bucket: "B2_BUCKET", keyId: "B2_KEY_ID", applicationKey: "B2_APPLICATION_KEY" })[name]);
+const hasAnyB2 = Object.values(b2Env).some(Boolean);
+if (hasAnyB2 && missingB2.length) {
+  throw new Error(`Incomplete Backblaze B2 configuration. Missing: ${missingB2.join(", ")}`);
+}
+
+const b2 = missingB2.length === 0
+  ? new S3Client({
+      endpoint: b2Env.endpoint,
+      region: b2Env.region,
+      credentials: { accessKeyId: b2Env.keyId, secretAccessKey: b2Env.applicationKey },
+      ...(process.env.B2_FORCE_PATH_STYLE === "true" ? { forcePathStyle: true } : {}),
+    })
+  : null;
+const isProduction = process.env.NODE_ENV === "production" || Boolean(process.env.RENDER_SERVICE_ID);
+const storageMode = b2 ? "backblaze-b2" : isProduction ? "unconfigured" : "local-json";
 
 app.use((req, res, next) => {
   const allowedOrigin = process.env.ALLOWED_ORIGIN || req.headers.origin || "*";
@@ -26,70 +50,98 @@ app.use(express.static(path.join(__dirname, "public")));
 
 const hashKey = (value) => crypto.createHash("sha256").update(String(value || "")).digest("hex");
 const safeString = (value, fallback = "") => typeof value === "string" ? value : fallback;
+const objectKeyFor = (apiKey) => `snapshots/${hashKey(apiKey)}.json`;
 
 async function ensureStore() {
-  if (db) {
-    await db.query(`CREATE TABLE IF NOT EXISTS owner_cloud_snapshots (
-      api_key_hash TEXT PRIMARY KEY,
-      snapshot JSONB NOT NULL,
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )`);
-  } else {
-    await fs.mkdir(path.dirname(dataFile), { recursive: true });
+  if (!b2 && storageMode === "local-json") await fs.mkdir(path.dirname(dataFile), { recursive: true });
+}
+
+function requireStorage(res) {
+  if (storageMode === "unconfigured") {
+    res.status(503).json({ message: "Cloud storage is not configured. Add the Backblaze B2 settings to the Render service." });
+    return false;
   }
+  return true;
 }
 
 async function saveSnapshot(apiKey, snapshot) {
-  const keyHash = hashKey(apiKey);
-  if (db) {
-    await db.query(`INSERT INTO owner_cloud_snapshots (api_key_hash, snapshot, updated_at)
-      VALUES ($1, $2::jsonb, NOW())
-      ON CONFLICT (api_key_hash) DO UPDATE SET snapshot = EXCLUDED.snapshot, updated_at = NOW()`, [keyHash, JSON.stringify(snapshot)]);
-    return;
+  const record = { snapshot, updatedAt: new Date().toISOString() };
+  if (b2) {
+    await b2.send(new PutObjectCommand({
+      Bucket: b2Env.bucket,
+      Key: objectKeyFor(apiKey),
+      Body: JSON.stringify(record),
+      ContentType: "application/json",
+      CacheControl: "no-store",
+    }));
+    return record;
   }
   let store = {};
   try { store = JSON.parse(await fs.readFile(dataFile, "utf8")); } catch {}
-  store[keyHash] = { snapshot, updatedAt: new Date().toISOString() };
+  store[hashKey(apiKey)] = record;
   await fs.writeFile(dataFile, JSON.stringify(store, null, 2));
+  return record;
 }
 
 async function readSnapshot(apiKey) {
-  const keyHash = hashKey(apiKey);
-  if (db) {
-    const result = await db.query("SELECT snapshot, updated_at FROM owner_cloud_snapshots WHERE api_key_hash = $1 LIMIT 1", [keyHash]);
-    if (!result.rows[0]) return null;
-    return { snapshot: result.rows[0].snapshot, updatedAt: result.rows[0].updated_at };
+  if (b2) {
+    try {
+      const result = await b2.send(new GetObjectCommand({ Bucket: b2Env.bucket, Key: objectKeyFor(apiKey) }));
+      const text = await result.Body.transformToString();
+      return JSON.parse(text);
+    } catch (error) {
+      if (error?.$metadata?.httpStatusCode === 404 || ["NoSuchKey", "NotFound"].includes(error?.name)) return null;
+      throw error;
+    }
   }
   try {
     const store = JSON.parse(await fs.readFile(dataFile, "utf8"));
-    return store[keyHash] || null;
-  } catch { return null; }
+    return store[hashKey(apiKey)] || null;
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    throw error;
+  }
 }
 
 function getApiKey(req) {
   return safeString(req.get("x-airavoto-api-key")) || safeString(req.body?.apiKey) || safeString(req.query?.apiKey);
 }
 
-app.get("/api/health", (_req, res) => res.json({ ok: true, service: "airavoto-owner-dashboard", now: new Date().toISOString() }));
+function logStorageError(event, error) {
+  // Never serialize SDK errors or request objects; only log non-secret error identifiers.
+  console.error(event, { name: safeString(error?.name, "Error"), code: safeString(error?.Code || error?.code) });
+}
+
+app.get("/api/health", (_req, res) => res.json({
+  ok: true,
+  service: "airavoto-owner-dashboard",
+  storage: storageMode,
+  storageReady: storageMode !== "unconfigured",
+  now: new Date().toISOString(),
+}));
 
 app.post("/api/sync", async (req, res) => {
   const apiKey = getApiKey(req);
   if (apiKey.length < 24) return res.status(401).json({ message: "A valid Airavoto cloud API key is required" });
+  if (!requireStorage(res)) return;
   const payload = req.body?.snapshot;
-  if (!payload || typeof payload !== "object") return res.status(400).json({ message: "snapshot is required" });
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return res.status(400).json({ message: "snapshot is required" });
   const snapshot = {
     cafe: payload.cafe || { name: "Airavoto Gaming" },
     totals: payload.totals || {},
     active: payload.active || {},
     inventory: payload.inventory || {},
+    membershipMetrics: payload.membershipMetrics || {},
+    retention: payload.retention || {},
+    categoryMetrics: payload.categoryMetrics || {},
     syncedAt: new Date().toISOString(),
-    source: "Airavoto Gaming POS"
+    source: "Airavoto Gaming POS",
   };
   try {
-    await saveSnapshot(apiKey, snapshot);
-    res.json({ ok: true, syncedAt: snapshot.syncedAt });
+    const record = await saveSnapshot(apiKey, snapshot);
+    res.json({ ok: true, syncedAt: snapshot.syncedAt, updatedAt: record.updatedAt });
   } catch (error) {
-    console.error("sync failed", error);
+    logStorageError("sync failed", error);
     res.status(500).json({ message: "Cloud snapshot could not be stored" });
   }
 });
@@ -97,12 +149,13 @@ app.post("/api/sync", async (req, res) => {
 app.get("/api/dashboard", async (req, res) => {
   const apiKey = getApiKey(req);
   if (apiKey.length < 24) return res.status(401).json({ message: "Enter the API key from POS Settings" });
+  if (!requireStorage(res)) return;
   try {
     const record = await readSnapshot(apiKey);
     if (!record) return res.status(404).json({ message: "No POS sync found for this API key" });
     res.json(record);
   } catch (error) {
-    console.error("dashboard read failed", error);
+    logStorageError("dashboard read failed", error);
     res.status(500).json({ message: "Cloud snapshot could not be read" });
   }
 });
@@ -110,4 +163,4 @@ app.get("/api/dashboard", async (req, res) => {
 app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 
 await ensureStore();
-app.listen(port, "0.0.0.0", () => console.log(`Airavoto Owner Dashboard listening on ${port}`));
+app.listen(port, "0.0.0.0", () => console.log(`Airavoto Owner Dashboard listening on ${port}; storage=${storageMode}`));
