@@ -31,7 +31,12 @@ function makeS3Mock() {
     const parts = new URL(req.url, "http://127.0.0.1").pathname.split("/").filter(Boolean).map(decodeURIComponent);
     const requestedBucket = parts[0];
     const key = parts.slice(1).join("/");
-    if (requestedBucket !== bucket || !key) {
+    if (requestedBucket !== bucket) {
+      res.writeHead(404, { "Content-Type": "application/xml" });
+      res.end("<Error><Code>NoSuchBucket</Code></Error>");
+      return;
+    }
+    if (!key) {
       res.writeHead(404, { "Content-Type": "application/xml" });
       res.end("<Error><Code>NoSuchKey</Code></Error>");
       return;
@@ -146,6 +151,27 @@ test("B2 stores by SHA-256 key digest and returns the complete POS snapshot", as
   assert.equal(missingKeyResponse.status, 404);
   const shortKeyResponse = await fetch(`${baseUrl}/api/dashboard`, { headers: { "X-Airavoto-API-Key": "too-short" } });
   assert.equal(shortKeyResponse.status, 401);
+});
+
+test("a missing B2 bucket is not reported as a missing POS sync", async (t) => {
+  const { child, baseUrl } = await startDashboard({ ...b2Env, B2_BUCKET: "owner-cloud-missing-test-bucket" });
+  t.after(async () => stopDashboard(child));
+
+  const apiKey = `airavoto_${randomBytes(24).toString("hex")}`;
+  const response = await fetch(`${baseUrl}/api/dashboard`, {
+    headers: { "X-Airavoto-API-Key": apiKey },
+  });
+  assert.equal(response.status, 500);
+  const errorMessage = "Backblaze could not find the configured bucket. Check B2_BUCKET, the bucket region, and the application key's bucket scope.";
+  assert.deepEqual(await response.json(), { message: errorMessage });
+
+  const syncResponse = await fetch(`${baseUrl}/api/sync`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Airavoto-API-Key": apiKey },
+    body: JSON.stringify({ snapshot: { cafe: { name: "Synthetic Cafe" } } }),
+  });
+  assert.equal(syncResponse.status, 500);
+  assert.deepEqual(await syncResponse.json(), { message: errorMessage });
 });
 
 test("production does not fall back to ephemeral local JSON when B2 is missing", async (t) => {

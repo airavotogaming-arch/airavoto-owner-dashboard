@@ -90,7 +90,8 @@ async function readSnapshot(apiKey) {
       const text = await result.Body.transformToString();
       return JSON.parse(text);
     } catch (error) {
-      if (error?.$metadata?.httpStatusCode === 404 || ["NoSuchKey", "NotFound"].includes(error?.name)) return null;
+      const errorCodes = [error?.name, error?.Code, error?.code].filter((code) => typeof code === "string");
+      if (errorCodes.some((code) => ["NoSuchKey", "NoSuchObject", "NotFound"].includes(code))) return null;
       throw error;
     }
   }
@@ -110,6 +111,15 @@ function getApiKey(req) {
 function logStorageError(event, error) {
   // Never serialize SDK errors or request objects; only log non-secret error identifiers.
   console.error(event, { name: safeString(error?.name, "Error"), code: safeString(error?.Code || error?.code) });
+}
+
+function storageErrorMessage(error, operation) {
+  const errorCodes = [error?.name, error?.Code, error?.code].filter((code) => typeof code === "string");
+  if (errorCodes.includes("NoSuchBucket")) return "Backblaze could not find the configured bucket. Check B2_BUCKET, the bucket region, and the application key's bucket scope.";
+  if (errorCodes.includes("InvalidAccessKeyId")) return "Backblaze rejected the configured key ID. Verify B2_KEY_ID and B2_APPLICATION_KEY are the matching active pair.";
+  if (errorCodes.includes("SignatureDoesNotMatch")) return "Backblaze rejected the request signature. Verify the B2 key pair, endpoint, and region.";
+  if (errorCodes.includes("AccessDenied")) return "Backblaze denied access. Verify the application key has the required access to the selected bucket.";
+  return operation === "store" ? "Cloud snapshot could not be stored" : "Cloud snapshot could not be read";
 }
 
 app.get("/api/health", (_req, res) => res.json({
@@ -142,7 +152,7 @@ app.post("/api/sync", async (req, res) => {
     res.json({ ok: true, syncedAt: snapshot.syncedAt, updatedAt: record.updatedAt });
   } catch (error) {
     logStorageError("sync failed", error);
-    res.status(500).json({ message: "Cloud snapshot could not be stored" });
+    res.status(500).json({ message: storageErrorMessage(error, "store") });
   }
 });
 
@@ -156,7 +166,7 @@ app.get("/api/dashboard", async (req, res) => {
     res.json(record);
   } catch (error) {
     logStorageError("dashboard read failed", error);
-    res.status(500).json({ message: "Cloud snapshot could not be read" });
+    res.status(500).json({ message: storageErrorMessage(error, "read") });
   }
 });
 
