@@ -99,6 +99,7 @@
     if (appView.hidden) return;
     authView.hidden = true;
     document.body.classList.remove('auth-demo');
+    document.body.classList.add('dashboard-premium');
   };
   hidePreviewAfterConnect();
   new MutationObserver(hidePreviewAfterConnect).observe(appView, { attributes: true, attributeFilter: ['hidden'] });
