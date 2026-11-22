@@ -49,9 +49,7 @@
 
   $('show-forgot').addEventListener('click', () => showForm('forgot-email-form', 'forgot'));
   $('signup-back').addEventListener('click', () => showForm('signup-email-form', 'signup'));
-  $('forgot-back').addEventListener('click', () => {
-    $('tab-login').click();
-  });
+  $('forgot-back').addEventListener('click', () => { $('tab-login').click(); });
   $('reset-back').addEventListener('click', () => showForm('forgot-email-form', 'forgot'));
 
   $('signup-email-form').addEventListener('submit', (event) => {
@@ -86,17 +84,22 @@
   $('show-api-key').addEventListener('click', () => {
     authView.hidden = true;
     connectView.hidden = false;
+    document.body.classList.add('auth-demo');
     $('api-key').focus();
   });
 
   $('back-to-auth').addEventListener('click', () => {
     connectView.hidden = true;
     authView.hidden = false;
+    document.body.classList.add('auth-demo');
   });
 
-  // Preserve the existing API-key dashboard flow; hide the preview once it connects.
-  if (!appView.hidden) authView.hidden = true;
-  new MutationObserver(() => {
-    if (!appView.hidden) authView.hidden = true;
-  }).observe(appView, { attributes: true, attributeFilter: ['hidden'] });
+  // Preserve the existing API-key dashboard flow and avoid the hidden dashboard leaking into the preview layout.
+  const hidePreviewAfterConnect = () => {
+    if (appView.hidden) return;
+    authView.hidden = true;
+    document.body.classList.remove('auth-demo');
+  };
+  hidePreviewAfterConnect();
+  new MutationObserver(hidePreviewAfterConnect).observe(appView, { attributes: true, attributeFilter: ['hidden'] });
 })();
