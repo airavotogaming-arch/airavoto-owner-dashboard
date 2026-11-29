@@ -15,34 +15,82 @@
   function snapshotTotal(t, key) {
     const valid = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
     if (!valid(t[key])) return null;
-    if (selectedStore === 'all' && storeRecords.length > 1 && !storeRecords.every(item => valid(item.snapshot?.totals?.[key]))) return null;
+    if (selectedStore === 'all' && (storeRecords.length !== getStoreProfiles().length || !storeRecords.every(item => valid(item.snapshot?.totals?.[key])))) return null;
     return Number(t[key]);
   }
 
+  const formatDate = date => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'});
+  const todayKey = () => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`; };
+  function dailyRevenue() {
+    if (selectedStore !== 'all') return RevenueHistory.parseSeries(snapshot().totals?.dailyRevenue);
+    const profiles = getStoreProfiles();
+    if (!profiles.length || storeRecords.length !== profiles.length || profiles.some(profile => !storeRecords.some(item => item.storeKey === profile.key))) return [];
+    return RevenueHistory.combineSeries(storeRecords.map(item => RevenueHistory.parseSeries(item.snapshot?.totals?.dailyRevenue)));
+  }
+  function revenueBreakdown(rows, t) {
+    if (rows.length) {
+      const total = key => rows.every(row => row[key] !== null) ? rows.reduce((sum, row) => sum + row[key], 0) : null;
+      return {label:'Recorded days', gaming:total('gaming'), food:total('food')};
+    }
+    const today = snapshotTotal(t, 'todayRevenue'), food = snapshotTotal(t, 'foodRevenue');
+    return {label:'Today', gaming:today !== null && food !== null && food <= today ? today - food : null, food};
+  }
+  function breakdownHtml(breakdown) {
+    const show = value => value === null || !Number.isFinite(value) ? '—' : money(value);
+    return `<div class="revenue-breakdown"><div class="breakdown-label">${breakdown.label}</div><div><span>Gaming revenue</span><strong>${show(breakdown.gaming)}</strong></div><div><span>Food revenue</span><strong>${show(breakdown.food)}</strong></div></div>`;
+  }
+  function chartHtml(rows) {
+    const first = Date.parse(`${rows[0].date}T00:00:00Z`), last = Date.parse(`${rows[rows.length-1].date}T00:00:00Z`);
+    const max = Math.max(...rows.map(row => row.revenue), 0), scale = max || 1;
+    const points = rows.map(row => ({...row, x:first === last ? 50 : (Date.parse(`${row.date}T00:00:00Z`) - first) / (last - first) * 100, y:90 - row.revenue / scale * 80}));
+    const segments = [];
+    points.forEach(point => {
+      const segment = segments[segments.length-1];
+      if (!segment || Date.parse(`${point.date}T00:00:00Z`) - Date.parse(`${segment[segment.length-1].date}T00:00:00Z`) > 86400000) segments.push([point]);
+      else segment.push(point);
+    });
+    const line = segment => segment.slice(1).reduce((path, point, index) => { const previous=segment[index], middle=(previous.x+point.x)/2; return `${path} C ${middle} ${previous.y} ${middle} ${point.y} ${point.x} ${point.y}`; }, `M ${segment[0].x} ${segment[0].y}`);
+    const paths = segments.filter(segment => segment.length > 1).map(segment => { const path=line(segment); return `<path class="area-fill" d="${path} L ${segment[segment.length-1].x} 90 L ${segment[0].x} 90 Z"/><path class="area-line" d="${path}"/>`; }).join('');
+    const tickIndices = [...new Set([0, Math.floor((points.length-1)/2), points.length-1])];
+    const ticks = tickIndices.map(index => { const point=points[index]; return `<span style="left:${point.x}%" class="${points.length === 1 ? 'only' : point.x < 15 ? 'first' : point.x > 85 ? 'last' : ''}">${formatDate(point.date)}</span>`; }).join('');
+    return `<div class="daily-chart" aria-label="Daily revenue chart"><div class="chart-values" aria-hidden="true"><span>${money(max)}</span><span>${money(max/2)}</span><span>${money(0)}</span></div><div class="chart-body"><div class="chart-canvas"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="revenue-area-gradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a783d8" stop-opacity=".3"/><stop offset="100%" stop-color="#a783d8" stop-opacity="0"/></linearGradient></defs><g class="daily-grid"><line x1="0" y1="10" x2="100" y2="10"/><line x1="0" y1="50" x2="100" y2="50"/><line x1="0" y1="90" x2="100" y2="90"/></g>${paths}</svg>${points.map(point => `<button type="button" class="daily-point" style="left:${point.x}%;top:${point.y}%" data-x="${point.x}" data-y="${point.y}" data-date="${point.date}" data-value="${point.revenue}" aria-label="${formatDate(point.date)}: ${money(point.revenue)}"><span></span></button>`).join('')}<div class="chart-tooltip" hidden><span></span><strong></strong></div></div><div class="chart-dates">${ticks}</div></div></div><p class="chart-caption">${rows.length} recorded ${rows.length === 1 ? 'day' : 'days'} · Gaps indicate missing data</p>`;
+  }
   function revenueContent(t) {
-    if (revenuePeriod !== '1m') return `<div class="revenue-unavailable"><span class="empty-mark" aria-hidden="true">↗</span><strong>History isn’t available yet</strong><p>The POS snapshot doesn’t include revenue for this period.</p></div>`;
-    const month = snapshotTotal(t, 'monthRevenue');
-    const today = snapshotTotal(t, 'todayRevenue');
-    if (month === null) return `<div class="revenue-unavailable"><span class="empty-mark" aria-hidden="true">↗</span><strong>Monthly total unavailable</strong><p>The latest POS snapshot doesn’t include month-to-date revenue.</p></div>`;
-    const rows = [...(today === null ? [] : [{label:'Today', value:today}]), {label:'Month to date', value:month}];
-    const max = Math.max(...rows.map(row => row.value), 1);
-    const points = rows.map((row, index) => ({...row, x: rows.length === 1 ? 300 : 40 + index * 520, y: 145 - row.value / max * 110}));
-    const line = points.length > 1 ? `<polyline class="revenue-line" points="${points.map(point => `${point.x},${point.y}`).join(' ')}"/>` : '';
-    return `<div class="revenue-summary"><div><span>Month to date</span><strong>${money(month)}</strong></div><span class="revenue-context">Current POS snapshot</span></div>
-      <div class="revenue-line-chart" role="img" aria-label="Snapshot comparison: ${rows.map(row => `${row.label} ${money(row.value)}`).join('; ')}. These overlapping periods do not show a time trend.">
-        <div class="line-scale" aria-hidden="true"><span>${money(max === 1 && rows.every(row => row.value === 0) ? 0 : max)}</span><span>₹0</span></div>
-        <div class="line-plot"><svg viewBox="0 0 600 160" preserveAspectRatio="none" aria-hidden="true"><g class="line-grid"><line x1="0" y1="35" x2="600" y2="35"/><line x1="0" y1="90" x2="600" y2="90"/><line x1="0" y1="145" x2="600" y2="145"/></g>${line}${points.map(point => `<circle class="revenue-point" cx="${point.x}" cy="${point.y}" r="5"/>`).join('')}</svg>
-          <div class="line-labels ${rows.length === 1 ? 'single' : ''}">${rows.map(row => `<div><span>${row.label}</span><b>${money(row.value)}</b></div>`).join('')}</div></div>
-      </div><p class="chart-caption"><span class="chart-dot"></span> Snapshot comparison · Periods overlap; not a time trend</p>`;
+    const rows = RevenueHistory.filterPeriod(dailyRevenue(), revenuePeriod, todayKey());
+    const month = revenuePeriod === '1m' ? snapshotTotal(t, 'monthRevenue') : null;
+    const sum = rows.reduce((total,row) => total + row.revenue, 0);
+    const total = month !== null ? month : rows.length && Number.isFinite(sum) ? sum : null;
+    const label = month !== null ? 'Month to date' : rows.length ? `Revenue · ${rows.length} recorded ${rows.length === 1 ? 'day' : 'days'}` : 'Revenue';
+    const chart = rows.length ? chartHtml(rows) : '<div class="revenue-unavailable"><strong>Daily revenue history unavailable</strong><p>Daily revenue will appear here when it is included in the POS sync.</p></div>';
+    return `<div class="revenue-summary"><div><span>${label}</span><strong>${total === null ? '—' : money(total)}</strong></div><span class="revenue-context">${month !== null ? 'Latest POS total' : rows.length ? 'Available daily data' : 'No daily data'}</span></div>${chart}${breakdownHtml(revenueBreakdown(rows,t))}`;
   }
 
-  document.getElementById('page-content').addEventListener('click', (event) => {
+  const pageContent = document.getElementById('page-content');
+  pageContent.addEventListener('click', (event) => {
     const button = event.target.closest('[data-revenue-period]');
     if (!button || !periods.some(([id]) => id === button.dataset.revenuePeriod)) return;
     revenuePeriod = button.dataset.revenuePeriod;
     button.parentElement.querySelectorAll('[data-revenue-period]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
     document.getElementById('revenue-content').innerHTML = revenueContent(snapshot().totals || {});
   });
+  function showPoint(canvas, point) {
+    const tooltip = canvas.querySelector('.chart-tooltip');
+    tooltip.style.setProperty('--point-x', `${point.dataset.x}%`);
+    tooltip.style.setProperty('--point-y', `${point.dataset.y}%`);
+    tooltip.querySelector('span').textContent = formatDate(point.dataset.date);
+    tooltip.querySelector('strong').textContent = money(Number(point.dataset.value));
+    tooltip.hidden = false;
+  }
+  pageContent.addEventListener('pointermove', event => {
+    const canvas = event.target.closest('.chart-canvas');
+    if (!canvas) return;
+    const bounds = canvas.getBoundingClientRect(), x = (event.clientX - bounds.left) / bounds.width * 100;
+    const points = [...canvas.querySelectorAll('.daily-point')];
+    if (points.length) showPoint(canvas, points.reduce((best, point) => Math.abs(Number(point.dataset.x)-x) < Math.abs(Number(best.dataset.x)-x) ? point : best));
+  });
+  pageContent.addEventListener('pointerout', event => { const canvas=event.target.closest('.chart-canvas'); if (canvas && !canvas.contains(event.relatedTarget)) canvas.querySelector('.chart-tooltip').hidden=true; });
+  pageContent.addEventListener('focusin', event => { const point=event.target.closest('.daily-point'); if(point) showPoint(point.closest('.chart-canvas'),point); });
+  pageContent.addEventListener('focusout', event => { const point=event.target.closest('.daily-point'); if(point && !point.closest('.chart-canvas').contains(event.relatedTarget)) point.closest('.chart-canvas').querySelector('.chart-tooltip').hidden=true; });
   document.querySelectorAll('.sidebar .nav-item').forEach(button => { button.title = button.textContent.trim(); });
   document.getElementById('mobile-disconnect-button').addEventListener('click', () => document.getElementById('disconnect-button').click());
 
