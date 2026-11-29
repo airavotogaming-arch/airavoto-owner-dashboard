@@ -4,6 +4,21 @@ let record = null;
 let storeRecords = [];
 let currentPage = 'overview';
 let selectedStore = 'all';
+const themeToggle = $('theme-toggle');
+let dashboardTheme = 'dark';
+try { if (localStorage.getItem('airavoto.owner.theme') === 'light') dashboardTheme = 'light'; } catch {}
+function applyDashboardTheme() {
+  document.body.dataset.theme = dashboardTheme;
+  const nextTheme = dashboardTheme === 'light' ? 'dark' : 'light';
+  themeToggle.setAttribute('aria-label', `Switch to ${nextTheme} mode`);
+  themeToggle.innerHTML = `<span aria-hidden="true">${nextTheme === 'light' ? '☼' : '☾'}</span> ${nextTheme === 'light' ? 'Light' : 'Dark'} mode`;
+}
+applyDashboardTheme();
+themeToggle.addEventListener('click', () => {
+  dashboardTheme = dashboardTheme === 'dark' ? 'light' : 'dark';
+  applyDashboardTheme();
+  try { localStorage.setItem('airavoto.owner.theme', dashboardTheme); } catch {}
+});
 const money = (value) => `\u20B9${Math.round(Number(value || 0)).toLocaleString('en-IN')}`;
 const titles = {overview:'Overview',sales:'Sales',sessions:'Gaming Sessions',memberships:'Memberships',food:'Food Sales',expenses:'Expenses',inventory:'Inventory',reports:'Reports',retention:'Customer Retention',settings:'Settings'};function showError(message){ $('error').textContent = message; $('error').hidden = false; }
 function explainConnectionError(message){ if(/No POS sync found for this API key|No connected store snapshot found/i.test(String(message||''))) return 'This API key has not uploaded a POS snapshot yet. In POS, open Settings > Owner Cloud Connection, confirm the same API key and dashboard URL, then click Sync now. If you regenerated the key, use the newest key from POS.'; return message; }

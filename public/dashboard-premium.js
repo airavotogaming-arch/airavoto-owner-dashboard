@@ -24,10 +24,16 @@
     const month = snapshotTotal(t, 'monthRevenue');
     const today = snapshotTotal(t, 'todayRevenue');
     if (month === null) return `<div class="revenue-unavailable"><span class="empty-mark" aria-hidden="true">↗</span><strong>Monthly total unavailable</strong><p>The latest POS snapshot doesn’t include month-to-date revenue.</p></div>`;
-    const rows = [{label:'Month to date', value:month}, ...(today === null ? [] : [{label:'Today', value:today}])];
+    const rows = [...(today === null ? [] : [{label:'Today', value:today}]), {label:'Month to date', value:month}];
     const max = Math.max(...rows.map(row => row.value), 1);
+    const points = rows.map((row, index) => ({...row, x: rows.length === 1 ? 300 : 40 + index * 520, y: 145 - row.value / max * 110}));
+    const line = points.length > 1 ? `<polyline class="revenue-line" points="${points.map(point => `${point.x},${point.y}`).join(' ')}"/>` : '';
     return `<div class="revenue-summary"><div><span>Month to date</span><strong>${money(month)}</strong></div><span class="revenue-context">Current POS snapshot</span></div>
-      <div class="revenue-chart" role="img" aria-label="${rows.map(row => `${row.label}: ${money(row.value)}`).join('; ')}"><div class="chart-guide" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>${rows.map((row, index) => `<div class="revenue-row"><div class="revenue-row-label"><span>${row.label}</span><b>${money(row.value)}</b></div><div class="revenue-track"><i class="revenue-fill ${index ? 'today-fill' : ''}" style="--width:${row.value / max * 100}%"></i></div></div>`).join('')}</div><p class="chart-caption"><span class="chart-dot"></span> Snapshot totals · Daily revenue history is not available</p>`;
+      <div class="revenue-line-chart" role="img" aria-label="Snapshot comparison: ${rows.map(row => `${row.label} ${money(row.value)}`).join('; ')}. These overlapping periods do not show a time trend.">
+        <div class="line-scale" aria-hidden="true"><span>${money(max === 1 && rows.every(row => row.value === 0) ? 0 : max)}</span><span>₹0</span></div>
+        <div class="line-plot"><svg viewBox="0 0 600 160" preserveAspectRatio="none" aria-hidden="true"><g class="line-grid"><line x1="0" y1="35" x2="600" y2="35"/><line x1="0" y1="90" x2="600" y2="90"/><line x1="0" y1="145" x2="600" y2="145"/></g>${line}${points.map(point => `<circle class="revenue-point" cx="${point.x}" cy="${point.y}" r="5"/>`).join('')}</svg>
+          <div class="line-labels ${rows.length === 1 ? 'single' : ''}">${rows.map(row => `<div><span>${row.label}</span><b>${money(row.value)}</b></div>`).join('')}</div></div>
+      </div><p class="chart-caption"><span class="chart-dot"></span> Snapshot comparison · Periods overlap; not a time trend</p>`;
   }
 
   document.getElementById('page-content').addEventListener('click', (event) => {
