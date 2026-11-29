@@ -35,6 +35,20 @@ The POS sends a sanitized snapshot to `POST /api/sync` with the API key in the `
 
 The backend preserves the POS snapshot's cafe, totals, active, inventory, membership, retention, and device-category summaries. The `/api/health` endpoint reports the configured storage mode and readiness without revealing secrets.
 
+The Staff Activity page accepts an optional `snapshot.staff` object with `attendance` (clock-in/out records), `activity` (staff events), and `permissions.onShift` / `permissions.offShift` (arrays of allowed actions). The API allowlists and bounds those fields before storage. Existing POS snapshots without `staff` continue to work and render an honest empty state. This dashboard repository does not create clock-in/out records or define POS access rules; the POS sync producer must include the optional staff data for it to appear.
+
+Example optional payload:
+
+```json
+{
+  "staff": {
+    "attendance": [{ "name": "Staff member", "role": "Operator", "clockInAt": "2026-11-29T09:00:00+05:30", "clockOutAt": null, "status": "On shift" }],
+    "activity": [{ "staffName": "Staff member", "action": "Updated inventory", "details": "Item stock changed", "createdAt": "2026-11-29T09:12:00+05:30" }],
+    "permissions": { "onShift": ["View sessions"], "offShift": ["View personal schedule"] }
+  }
+}
+```
+
 ## Render
 
 Use the existing Render web service connected to this repository and set its root directory to the repository root (or leave it blank), with `npm install` as the build command and `npm start` as the start command. Set all five B2 environment variables above before verifying a production sync. The service does not require PostgreSQL.

@@ -114,6 +114,11 @@ test("B2 stores by SHA-256 key digest and returns the complete POS snapshot", as
     membershipMetrics: { totalMembers: 9, availableHours: 18.5, sales: 3500, creditsRedeemedToday: 1.5 },
     retention: { totalCustomers: 20, repeatCustomers: 8, retentionRate: 40, averageVisits: 2.2 },
     categoryMetrics: { PC: { sessions: 5, revenue: 900, activeSessions: 2, totalStations: 6 } },
+    staff: {
+      attendance: [{ name: "Test Operator", role: "Staff", clockInAt: "2026-11-29T09:00:00+05:30", clockOutAt: null, status: "On shift" }],
+      activity: [{ staffName: "Test Operator", action: "Updated inventory", details: "Item stock changed", createdAt: "2026-11-29T09:12:00+05:30" }],
+      permissions: { onShift: ["View sessions"], offShift: ["View personal schedule"] },
+    },
   };
   const health = await fetch(`${baseUrl}/api/health`).then((response) => response.json());
   assert.equal(health.storage, "backblaze-b2");
@@ -143,6 +148,7 @@ test("B2 stores by SHA-256 key digest and returns the complete POS snapshot", as
   assert.deepEqual(record.snapshot.membershipMetrics, snapshotInput.membershipMetrics);
   assert.deepEqual(record.snapshot.retention, snapshotInput.retention);
   assert.deepEqual(record.snapshot.categoryMetrics, snapshotInput.categoryMetrics);
+  assert.deepEqual(record.snapshot.staff, snapshotInput.staff);
   assert.equal(record.snapshot.source, "Airavoto Gaming POS");
 
   const missingKeyResponse = await fetch(`${baseUrl}/api/dashboard`, {

@@ -50,6 +50,18 @@ app.use(express.static(path.join(__dirname, "public")));
 
 const hashKey = (value) => crypto.createHash("sha256").update(String(value || "")).digest("hex");
 const safeString = (value, fallback = "") => typeof value === "string" ? value : fallback;
+const boundedText = (value, limit = 180) => (typeof value === "string" || typeof value === "number") ? String(value).trim().slice(0, limit) : "";
+const safeList = (value, limit = 80) => Array.isArray(value) ? value.slice(0, limit).map((item) => boundedText(item, 100)).filter(Boolean) : [];
+function sanitizeStaff(value) {
+  const input = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const cleanRows = (rows, fields, limit) => Array.isArray(rows) ? rows.slice(0, limit).filter((item) => item && typeof item === "object" && !Array.isArray(item)).map((item) => Object.fromEntries(fields.map((field) => [field, item[field] === null && /clockOutAt|checkOutAt|outAt|endTime/.test(field) ? null : boundedText(item[field], field === "details" || field === "description" ? 500 : 180)]).filter(([, text]) => text !== ""))) : [];
+  const permissions = input.permissions && typeof input.permissions === "object" && !Array.isArray(input.permissions) ? input.permissions : {};
+  return {
+    attendance: cleanRows(input.attendance, ["id", "staffId", "name", "staffName", "fullName", "username", "role", "position", "clockInAt", "checkInAt", "inAt", "startTime", "clockOutAt", "checkOutAt", "outAt", "endTime", "status"], 500),
+    activity: cleanRows(input.activity, ["id", "staffId", "staffName", "fullName", "name", "username", "userId", "role", "action", "event", "type", "details", "description", "entity", "createdAt", "timestamp", "at"], 1000),
+    permissions: { onShift: safeList(permissions.onShift || permissions.on_shift), offShift: safeList(permissions.offShift || permissions.off_shift) },
+  };
+}
 const objectKeyFor = (apiKey) => `snapshots/${hashKey(apiKey)}.json`;
 
 async function ensureStore() {
@@ -144,6 +156,7 @@ app.post("/api/sync", async (req, res) => {
     membershipMetrics: payload.membershipMetrics || {},
     retention: payload.retention || {},
     categoryMetrics: payload.categoryMetrics || {},
+    staff: sanitizeStaff(payload.staff),
     syncedAt: new Date().toISOString(),
     source: "Airavoto Gaming POS",
   };
