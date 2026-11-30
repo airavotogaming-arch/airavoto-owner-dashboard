@@ -26,21 +26,22 @@
       return {date:row.date, revenue:sum('revenue'), gaming:sum('gaming'), food:sum('food')};
     }).filter(row => Number.isFinite(row.revenue));
   }
-  function filterPeriod(rows, period, today) {
+  function periodBounds(period, today, historyStart = null) {
     const end = dateValue(today);
-    if (!end || !['7d','1m','3m','6m','1y'].includes(period)) return [];
+    if (!end || !['daily','weekly','monthly','all'].includes(period)) return null;
     let start;
-    if (period === '7d') { start = new Date(end); start.setUTCDate(start.getUTCDate() - 6); }
-    else if (period === '1m') start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 1));
-    else {
-      const months = { '3m':3, '6m':6, '1y':12 }[period];
-      const monthStart = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - months, 1));
-      const lastDay = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0)).getUTCDate();
-      start = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth(), Math.min(end.getUTCDate(), lastDay)));
-      start.setUTCDate(start.getUTCDate() + 1);
-    }
-    const from = start.toISOString().slice(0,10);
+    if (period === 'daily') start = new Date(end);
+    else if (period === 'weekly') { start = new Date(end); start.setUTCDate(start.getUTCDate() - 6); }
+    else if (period === 'monthly') start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 1));
+    else start = dateValue(historyStart) || new Date(end.getTime() - 6 * 86400000);
+    return {start: start.toISOString().slice(0,10), end: today};
+  }
+  function filterPeriod(rows, period, today) {
+    const bounds = periodBounds(period, today);
+    if (!bounds) return [];
+    if (period === 'all') return rows.filter(row => row.date <= today);
+    const {start: from} = bounds;
     return rows.filter(row => row.date >= from && row.date <= today);
   }
-  globalThis.RevenueHistory = { parseSeries, combineSeries, filterPeriod };
+  globalThis.RevenueHistory = { parseSeries, combineSeries, filterPeriod, periodBounds };
 })();

@@ -209,6 +209,7 @@ body.dashboard-premium[data-theme="light"] .panel .eyebrow, body.dashboard-premi
 body.dashboard-premium .revenue-heading { align-items:flex-start; flex-wrap:wrap; }
 body.dashboard-premium .revenue-heading h3 { font-size:18px; }
 .revenue-periods { margin-left:auto; }
+.revenue-periods button { min-width:48px; padding-inline:8px; }
 .revenue-summary { margin-top:26px; }
 .revenue-summary strong { font-size:32px; }
 .daily-chart { display:flex; gap:14px; margin-top:25px; }
@@ -220,6 +221,9 @@ body.dashboard-premium .revenue-heading h3 { font-size:18px; }
 .chart-body { min-width:0; flex:1; }
 .chart-canvas { position:relative; height:180px; }
 .chart-canvas svg { display:block; width:100%; height:100%; overflow:visible; }
+.chart-empty { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px; padding:16px; text-align:center; background:radial-gradient(ellipse at center, #17161dcc 0, #17161d99 46%, transparent 78%); pointer-events:none; }
+.chart-empty strong { color:#e9e5ef; font-size:12px; font-weight:650; }
+.chart-empty span { max-width:300px; color:#a7a2b0; font-size:10px; line-height:1.5; }
 .daily-grid line { stroke:#383641; stroke-width:1; vector-effect:non-scaling-stroke; }
 .area-fill { fill:url(#revenue-area-gradient); }
 .area-line { fill:none; stroke:#b89bdf; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
@@ -243,6 +247,9 @@ body.dashboard-premium .revenue-unavailable p { max-width:310px; }
 .revenue-breakdown span { color:#9e9aa8; font-size:11px; }
 .revenue-breakdown strong { margin-top:5px; color:#eeeaf3; font-size:14px; font-weight:600; }
 body.dashboard-premium[data-theme="light"] .daily-grid line { stroke:#e4dfe8; }
+body.dashboard-premium[data-theme="light"] .chart-empty { background:radial-gradient(ellipse at center, #fbfaffdd 0, #fbfaffaa 46%, transparent 78%); }
+body.dashboard-premium[data-theme="light"] .chart-empty strong { color:#39323f; }
+body.dashboard-premium[data-theme="light"] .chart-empty span { color:#716b7b; }
 body.dashboard-premium[data-theme="light"] .area-line { stroke:#8c68b4; }
 body.dashboard-premium[data-theme="light"] .daily-point span { border-color:#fff; background:#8c68b4; }
 body.dashboard-premium[data-theme="light"] .chart-values, body.dashboard-premium[data-theme="light"] .chart-dates, body.dashboard-premium[data-theme="light"] .breakdown-label, body.dashboard-premium[data-theme="light"] .revenue-breakdown span { color:#716b7b; }

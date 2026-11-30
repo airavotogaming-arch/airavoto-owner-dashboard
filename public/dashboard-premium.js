@@ -9,8 +9,8 @@
   };
   const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
   const card = (label, value, detail, symbol) => `<article class="metric overview-metric"><div class="metric-top"><span class="metric-label">${label}</span><span class="metric-icon">${symbol}</span></div><strong>${value}</strong><small>${detail}</small></article>`;
-  const periods = [['7d', '7D'], ['1m', '1M'], ['3m', '3M'], ['6m', '6M'], ['1y', '1Y']];
-  let revenuePeriod = '1m';
+  const periods = [['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['all', 'All history']];
+  let revenuePeriod = 'weekly';
 
   function snapshotTotal(t, key) {
     const valid = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
@@ -27,20 +27,20 @@
     if (!profiles.length || storeRecords.length !== profiles.length || profiles.some(profile => !storeRecords.some(item => item.storeKey === profile.key))) return [];
     return RevenueHistory.combineSeries(storeRecords.map(item => RevenueHistory.parseSeries(item.snapshot?.totals?.dailyRevenue)));
   }
-  function revenueBreakdown(rows, t) {
+  function revenueBreakdown(rows) {
     if (rows.length) {
       const total = key => rows.every(row => row[key] !== null) ? rows.reduce((sum, row) => sum + row[key], 0) : null;
       return {label:'Recorded days', gaming:total('gaming'), food:total('food')};
     }
-    const today = snapshotTotal(t, 'todayRevenue'), food = snapshotTotal(t, 'foodRevenue');
-    return {label:'Today', gaming:today !== null && food !== null && food <= today ? today - food : null, food};
+    return {label:'Selected period', gaming:null, food:null};
   }
   function breakdownHtml(breakdown) {
     const show = value => value === null || !Number.isFinite(value) ? '—' : money(value);
     return `<div class="revenue-breakdown"><div class="breakdown-label">${breakdown.label}</div><div><span>Gaming revenue</span><strong>${show(breakdown.gaming)}</strong></div><div><span>Food revenue</span><strong>${show(breakdown.food)}</strong></div></div>`;
   }
-  function chartHtml(rows) {
-    const first = Date.parse(`${rows[0].date}T00:00:00Z`), last = Date.parse(`${rows[rows.length-1].date}T00:00:00Z`);
+  function chartHtml(rows, period, today) {
+    const bounds = RevenueHistory.periodBounds(period, today, rows[0]?.date);
+    const first = Date.parse(`${bounds.start}T00:00:00Z`), last = Date.parse(`${bounds.end}T00:00:00Z`);
     const max = Math.max(...rows.map(row => row.revenue), 0), scale = max || 1;
     const points = rows.map(row => ({...row, x:first === last ? 50 : (Date.parse(`${row.date}T00:00:00Z`) - first) / (last - first) * 100, y:90 - row.revenue / scale * 80}));
     const segments = [];
@@ -51,18 +51,19 @@
     });
     const line = segment => segment.slice(1).reduce((path, point, index) => { const previous=segment[index], middle=(previous.x+point.x)/2; return `${path} C ${middle} ${previous.y} ${middle} ${point.y} ${point.x} ${point.y}`; }, `M ${segment[0].x} ${segment[0].y}`);
     const paths = segments.filter(segment => segment.length > 1).map(segment => { const path=line(segment); return `<path class="area-fill" d="${path} L ${segment[segment.length-1].x} 90 L ${segment[0].x} 90 Z"/><path class="area-line" d="${path}"/>`; }).join('');
-    const tickIndices = [...new Set([0, Math.floor((points.length-1)/2), points.length-1])];
-    const ticks = tickIndices.map(index => { const point=points[index]; return `<span style="left:${point.x}%" class="${points.length === 1 ? 'only' : point.x < 15 ? 'first' : point.x > 85 ? 'last' : ''}">${formatDate(point.date)}</span>`; }).join('');
-    return `<div class="daily-chart" aria-label="Daily revenue chart"><div class="chart-values" aria-hidden="true"><span>${money(max)}</span><span>${money(max/2)}</span><span>${money(0)}</span></div><div class="chart-body"><div class="chart-canvas"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="revenue-area-gradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a783d8" stop-opacity=".3"/><stop offset="100%" stop-color="#a783d8" stop-opacity="0"/></linearGradient></defs><g class="daily-grid"><line x1="0" y1="10" x2="100" y2="10"/><line x1="0" y1="50" x2="100" y2="50"/><line x1="0" y1="90" x2="100" y2="90"/></g>${paths}</svg>${points.map(point => `<button type="button" class="daily-point" style="left:${point.x}%;top:${point.y}%" data-x="${point.x}" data-y="${point.y}" data-date="${point.date}" data-value="${point.revenue}" aria-label="${formatDate(point.date)}: ${money(point.revenue)}"><span></span></button>`).join('')}<div class="chart-tooltip" hidden><span></span><strong></strong></div></div><div class="chart-dates">${ticks}</div></div></div><p class="chart-caption">${rows.length} recorded ${rows.length === 1 ? 'day' : 'days'} · Gaps indicate missing data</p>`;
+    const middle = new Date((first + last) / 2).toISOString().slice(0,10);
+    const ticks = first === last ? `<span style="left:50%" class="only">${formatDate(bounds.start)}</span>` : [bounds.start, middle, bounds.end].map((date,index) => `<span style="left:${index * 50}%" class="${index === 0 ? 'first' : index === 2 ? 'last' : ''}">${formatDate(date)}</span>`).join('');
+    const empty = rows.length ? '' : '<div class="chart-empty"><strong>No daily revenue data for this period</strong><span>Keep syncing the POS to build your history. The chart will fill in automatically.</span></div>';
+    return `<div class="daily-chart" role="group" aria-label="Daily revenue from ${formatDate(bounds.start)} to ${formatDate(bounds.end)}${rows.length ? `, ${rows.length} recorded days` : ', no daily data yet'}"><div class="chart-values" aria-hidden="true"><span>${money(max)}</span><span>${money(max/2)}</span><span>${money(0)}</span></div><div class="chart-body"><div class="chart-canvas"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="revenue-area-gradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a783d8" stop-opacity=".3"/><stop offset="100%" stop-color="#a783d8" stop-opacity="0"/></linearGradient></defs><g class="daily-grid"><line x1="0" y1="10" x2="100" y2="10"/><line x1="0" y1="50" x2="100" y2="50"/><line x1="0" y1="90" x2="100" y2="90"/></g>${paths}</svg>${points.map(point => `<button type="button" class="daily-point" style="left:${point.x}%;top:${point.y}%" data-x="${point.x}" data-y="${point.y}" data-date="${point.date}" data-value="${point.revenue}" aria-label="${formatDate(point.date)}: ${money(point.revenue)}"><span></span></button>`).join('')}<div class="chart-tooltip" hidden><span></span><strong></strong></div>${empty}</div><div class="chart-dates">${ticks}</div></div></div><p class="chart-caption">${rows.length} recorded ${rows.length === 1 ? 'day' : 'days'} in the selected range · Missing days are not treated as zero</p>`;
   }
   function revenueContent(t) {
     const rows = RevenueHistory.filterPeriod(dailyRevenue(), revenuePeriod, todayKey());
-    const month = revenuePeriod === '1m' ? snapshotTotal(t, 'monthRevenue') : null;
+    const month = revenuePeriod === 'monthly' ? snapshotTotal(t, 'monthRevenue') : null;
     const sum = rows.reduce((total,row) => total + row.revenue, 0);
     const total = month !== null ? month : rows.length && Number.isFinite(sum) ? sum : null;
     const label = month !== null ? 'Month to date' : rows.length ? `Revenue · ${rows.length} recorded ${rows.length === 1 ? 'day' : 'days'}` : 'Revenue';
-    const chart = rows.length ? chartHtml(rows) : '<div class="revenue-unavailable"><strong>Daily revenue history unavailable</strong><p>Daily revenue will appear here when it is included in the POS sync.</p></div>';
-    return `<div class="revenue-summary"><div><span>${label}</span><strong>${total === null ? '—' : money(total)}</strong></div><span class="revenue-context">${month !== null ? 'Latest POS total' : rows.length ? 'Available daily data' : 'No daily data'}</span></div>${chart}${breakdownHtml(revenueBreakdown(rows,t))}`;
+    const chart = chartHtml(rows, revenuePeriod, todayKey());
+    return `<div class="revenue-summary"><div><span>${label}</span><strong>${total === null ? '—' : money(total)}</strong></div><span class="revenue-context">${month !== null ? 'Latest POS total' : rows.length ? 'Available daily data' : 'No daily data'}</span></div>${chart}${breakdownHtml(revenueBreakdown(rows))}`;
   }
 
   const pageContent = document.getElementById('page-content');

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../public/revenue-history.js';
 
-const { parseSeries, combineSeries, filterPeriod } = globalThis.RevenueHistory;
+const { parseSeries, combineSeries, filterPeriod, periodBounds } = globalThis.RevenueHistory;
 
 test('daily history validates dates and amounts, keeps zero, and sorts without filling gaps', () => {
   const rows = parseSeries([{date:'2026-11-03', revenue:0, gamingRevenue:0, foodRevenue:0}, {date:'2026-11-01', revenue:120, gamingRevenue:100, foodRevenue:20}]);
@@ -21,10 +21,19 @@ test('multi-store history includes only dates supplied by every store', () => {
   assert.equal(combineSeries([first,parseSeries([{date:'2026-11-01',revenue:40}])])[0].gaming, null);
 });
 
-test('period selection uses calendar dates, month to date, and inclusive seven days', () => {
-  const rows = parseSeries(['2025-11-29','2026-08-30','2026-10-31','2026-11-01','2026-11-23','2026-11-29','2026-11-30'].map(date=>({date,revenue:1})));
-  assert.deepEqual(filterPeriod(rows,'7d','2026-11-29').map(row=>row.date), ['2026-11-23','2026-11-29']);
-  assert.deepEqual(filterPeriod(rows,'1m','2026-11-29').map(row=>row.date), ['2026-11-01','2026-11-23','2026-11-29']);
-  assert.deepEqual(filterPeriod(rows,'3m','2026-11-29').map(row=>row.date), ['2026-08-30','2026-10-31','2026-11-01','2026-11-23','2026-11-29']);
-  assert.deepEqual(filterPeriod(rows,'1y','2026-11-29').map(row=>row.date), ['2026-08-30','2026-10-31','2026-11-01','2026-11-23','2026-11-29']);
+test('Daily, Weekly, Monthly, and All history filter to the expected dates', () => {
+  const rows = parseSeries(['2025-11-29','2026-08-29','2026-08-30','2026-10-31','2026-11-01','2026-11-23','2026-11-29','2026-11-30'].map(date=>({date,revenue:1})));
+  assert.deepEqual(filterPeriod(rows,'daily','2026-11-29').map(row=>row.date), ['2026-11-29']);
+  assert.deepEqual(filterPeriod(rows,'weekly','2026-11-29').map(row=>row.date), ['2026-11-23','2026-11-29']);
+  assert.deepEqual(filterPeriod(rows,'monthly','2026-11-29').map(row=>row.date), ['2026-11-01','2026-11-23','2026-11-29']);
+  assert.deepEqual(filterPeriod(rows,'all','2026-11-29').map(row=>row.date), ['2025-11-29','2026-08-29','2026-08-30','2026-10-31','2026-11-01','2026-11-23','2026-11-29']);
+});
+
+test('chart period boundaries include date-to-date weekly and month-to-date monthly views', () => {
+  assert.deepEqual(periodBounds('daily','2026-11-30'), {start:'2026-11-30',end:'2026-11-30'});
+  assert.deepEqual(periodBounds('weekly','2026-11-30'), {start:'2026-11-24',end:'2026-11-30'});
+  assert.deepEqual(periodBounds('monthly','2026-11-30'), {start:'2026-11-01',end:'2026-11-30'});
+  assert.deepEqual(periodBounds('all','2026-11-30','2025-11-29'), {start:'2025-11-29',end:'2026-11-30'});
+  assert.deepEqual(periodBounds('all','2026-11-30'), {start:'2026-11-24',end:'2026-11-30'});
+  assert.equal(periodBounds('unsupported','2026-11-30'), null);
 });
