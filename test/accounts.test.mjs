@@ -6,6 +6,8 @@ import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { S3Client } from "@aws-sdk/client-s3";
+import { createB2AccountStore } from "../lib/account-store.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const serverPath = fileURLToPath(new URL("../server.mjs", import.meta.url));
@@ -58,7 +60,6 @@ const testEnv = {
   NODE_ENV: "production",
   PORT: "",
   RENDER_SERVICE_ID: "test-service",
-  OWNER_TEST_MODE: "true",
   OWNER_SESSION_SECRET: "test-only-session-secret-with-32-bytes-minimum",
   B2_ENDPOINT: `http://127.0.0.1:${snapshotPort}`,
   B2_REGION: "us-west-004",
@@ -69,6 +70,7 @@ const testEnv = {
 };
 
 async function startDashboard(t) {
+  objects.clear();
   const port = await unusedPort();
   const child = spawn(process.execPath, [serverPath], {
     cwd: root,
@@ -115,8 +117,45 @@ async function register(baseUrl, { email = "owner@example.com", password = "Secu
 async function accountFetch(baseUrl, cookie, route, options = {}) {
   return fetch(`${baseUrl}${route}`, { ...options, headers: { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(cookie ? { Cookie: cookie } : {}), ...options.headers } });
 }
+
+test("the B2 account registry is encrypted and survives a store restart", async () => {
+  objects.clear();
+  const client = new S3Client({
+    endpoint: testEnv.B2_ENDPOINT,
+    region: testEnv.B2_REGION,
+    credentials: { accessKeyId: testEnv.B2_KEY_ID, secretAccessKey: testEnv.B2_APPLICATION_KEY },
+    forcePathStyle: true,
+  });
+  const options = { client, bucket, secret: testEnv.OWNER_SESSION_SECRET };
+  const first = createB2AccountStore(options);
+  await first.initialize();
+  await first.createAccount({ id: "owner-1", email: "registry@example.com", passwordHash: "salt:hash" });
+  await first.claimStore("owner-1", { id: "cafe-1", keyHash: "a".repeat(64), cafeName: "Encrypted Cafe" });
+  assert.equal(await first.updatePasswordAndRevoke("owner-1", "new-salt:new-hash"), true);
+  const encryptedObject = objects.get("owner-accounts/registry-v1.json");
+  assert.match(encryptedObject, /"ciphertext"/);
+  assert.equal(encryptedObject.includes("registry@example.com"), false);
+  assert.equal(encryptedObject.includes("salt:hash"), false);
+  await first.close();
+
+  const restored = createB2AccountStore(options);
+  await restored.initialize();
+  assert.equal((await restored.getAccountByEmail("registry@example.com")).passwordHash, "new-salt:new-hash");
+  assert.equal((await restored.getAccount("owner-1")).sessionVersion, 1);
+  assert.equal((await restored.listStores("owner-1"))[0].cafeName, "Encrypted Cafe");
+  await restored.close();
+
+  const wrongSecret = createB2AccountStore({ ...options, secret: "another stable test secret with over 32 bytes" });
+  await assert.rejects(wrongSecret.initialize(), /Could not decrypt/);
+  client.destroy();
+});
+
 test("owner registration and login create an authenticated session for a synced café", async (t) => {
   const baseUrl = await startDashboard(t);
+  const health = await fetch(`${baseUrl}/api/health`).then((response) => response.json());
+  assert.equal(health.accountStorage, "backblaze-b2");
+  assert.equal(health.accountStorageReady, true);
+  assert.equal(health.accountsReady, true);
   const apiKey = makeKey();
   await syncStore(baseUrl, apiKey, "North Cafe");
 
@@ -135,7 +174,10 @@ test("owner registration and login create an authenticated session for a synced 
     body: JSON.stringify({ email: " OWNER@EXAMPLE.COM ", password: "Secure owner password 1" }),
   });
   assert.equal(login.status, 200);
-  assert.equal((await accountFetch(baseUrl, ownerCookie(login), "/api/auth/me")).status, 200);
+  const loginCookie = ownerCookie(login);
+  assert.equal((await accountFetch(baseUrl, loginCookie, "/api/auth/me")).status, 200);
+  assert.equal((await accountFetch(baseUrl, loginCookie, "/api/auth/logout", { method: "POST" })).status, 204);
+  assert.equal((await accountFetch(baseUrl, loginCookie, "/api/auth/me")).status, 401);
   const duplicateEmail = await register(baseUrl, { email: "owner@example.com", apiKey });
   assert.equal(duplicateEmail.response.status, 409);
 });

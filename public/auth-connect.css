@@ -77,3 +77,59 @@ body.auth-demo.auth-connect-page #auth-view[hidden],body.auth-demo.auth-connect-
 @media(max-width:480px){.auth-connect-shell{padding:0 0 15px;gap:0}.auth-connect-shell .connect-story{padding:17px 18px 14px;border-radius:0 0 14px 14px}.auth-connect-shell .auth-brand .brand-mark{width:33px;height:33px}.auth-connect-shell .connect-story-copy{margin:25px 0 16px}.auth-connect-shell .connect-story-copy h1{font-size:32px;margin:10px 0 8px}.auth-connect-shell .connect-story-copy p{max-width:350px;font-size:10px;line-height:1.55}.auth-connect-shell .connect-feature-list{gap:6px}.auth-connect-shell .connect-feature{padding:8px 7px;border-radius:7px}.auth-connect-shell .feature-icon{width:23px;height:23px;font-size:11px}.auth-connect-shell .connect-feature b{font-size:7px}.auth-connect-shell .connect-feature small{font-size:6px}.auth-connect-shell .connect-preview{margin-top:12px;padding:11px 12px 9px}.auth-connect-shell .connect-preview-chart{height:54px}.auth-connect-shell .showcase-foot{font-size:6px;letter-spacing:.07em}.auth-connect-shell .auth-main{padding:16px 14px 8px}.auth-connect-shell .auth-card{padding:22px 18px 18px;border-radius:12px}.auth-connect-shell .auth-card-head h2{font-size:26px}.auth-connect-shell .auth-card-head p{font-size:10px}.auth-connect-shell .connect-key-field{margin-top:20px}.auth-connect-shell .connect-footer{font-size:6px}}
 
 .owner-auth-modes{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 18px}.owner-auth-modes button{flex:1;min-width:110px;border:1px solid rgba(140,115,179,.3);border-radius:10px;background:rgba(25,20,36,.55);color:var(--muted,#b5adc4);padding:10px 12px;font:inherit;font-size:.82rem;cursor:pointer}.owner-auth-modes button[aria-pressed="true"]{border-color:#a978f3;background:rgba(149,84,242,.18);color:#fff}.connect-key-field[hidden]{display:none!important}.owner-account-panel{margin-top:20px}.owner-account-panel .danger{border-color:rgba(220,70,87,.45);color:#ffb5bd}.owner-account-panel .danger:hover{background:rgba(220,70,87,.12)}
+
+
+/* Minimal premium purple account experience */
+body.auth-demo.auth-connect-page{background:#f7f5fa;color:#261d31}
+.auth-connect-shell{max-width:1480px;padding:28px;gap:26px;grid-template-columns:minmax(0,1.08fr) minmax(430px,.92fr)}
+.auth-connect-shell .connect-story{border-color:#31213f;border-radius:22px;background:radial-gradient(ellipse at 78% 25%,rgba(144,94,194,.25),transparent 43%),linear-gradient(145deg,#1c1724 0%,#282033 58%,#382647 100%);box-shadow:0 22px 60px rgba(37,23,52,.13)}
+.auth-connect-shell .connect-story:before{border-color:rgba(204,177,235,.08)}
+.auth-connect-shell .connect-story:after{border-color:rgba(204,177,235,.12)}
+.auth-connect-shell .auth-brand .brand-mark{border-radius:12px;background:linear-gradient(145deg,#b08ae1,#713ab4);box-shadow:0 8px 24px rgba(133,78,187,.28)}
+.auth-connect-shell .showcase-kicker{color:#c6a8e5}
+.auth-connect-shell .connect-story-copy h1 em{color:#d2b7ef}
+.auth-connect-shell .connect-chart-line{stroke:#bb91e8}
+.auth-connect-shell .connect-preview-chart circle{fill:#e5d3f8;stroke:#362442}
+.auth-connect-shell .feature-icon{background:rgba(170,126,218,.17);color:#dcc3f4}
+.auth-connect-shell .auth-main{max-width:590px;padding:26px 28px}
+.auth-connect-shell .auth-topline{margin-bottom:18px}
+.auth-connect-shell .connect-access-pill{padding:8px 12px;border-color:#e6dbf0;background:#f1e9fa;color:#7042a1;font-size:9px}
+.auth-connect-shell .connect-access-pill i{background:#8b55c5;box-shadow:0 0 0 3px rgba(139,85,197,.14)}
+.auth-connect-shell .auth-top-note{color:#8f7fa0;font-size:9px}
+.auth-connect-shell .auth-card{padding:34px 34px 28px;border-color:#e9e2ef;border-radius:20px;background:rgba(255,255,255,.97);box-shadow:0 22px 60px rgba(44,28,62,.09)}
+.auth-connect-shell .auth-card-head .eyebrow{color:#8051ad;font-size:9px}
+.auth-connect-shell .auth-card-head h2{margin:10px 0 8px;color:#2a2034;font-size:clamp(27px,2.6vw,34px);letter-spacing:-.045em}
+.auth-connect-shell .auth-card-head p{color:#777080;font-size:13px;line-height:1.65}
+.auth-connect-shell .login-note{border-color:#e9def3;border-radius:11px;background:#f8f4fc;color:#675b73;font-size:11px}
+.auth-connect-shell .login-help{color:#82798b;font-size:10px}
+.auth-connect-shell .connect-key-field{gap:9px;margin-top:22px}
+.auth-connect-shell .connect-key-field label{color:#64596e;font-size:9px;font-weight:600}
+.auth-connect-shell .connect-key-field .auth-input-wrap{min-height:52px;padding:0 14px;border-color:#e3dce9;border-radius:11px;background:#fcfbfd;transition:border-color .16s,box-shadow .16s,background .16s}
+.auth-connect-shell .connect-key-field .auth-input-wrap:focus-within{border-color:#9465c3;background:#fff;box-shadow:0 0 0 4px rgba(126,76,173,.12)}
+.auth-connect-shell .connect-key-field .auth-input-wrap>span{color:#8666a0;font-size:13px}
+.auth-connect-shell .connect-key-field input{color:#30263a;font:500 13px 'DM Sans',system-ui,sans-serif}
+.auth-connect-shell .connect-key-field input::placeholder{color:#a49aab}
+.auth-connect-shell .connect-key-field>small{color:#83798c;font-size:10px}
+.auth-connect-shell .owner-auth-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:20px 0 18px;padding:4px;border:1px solid #e8e0ef;border-radius:13px;background:#f5f1f8}
+.auth-connect-shell .owner-auth-modes button{min-width:0;padding:11px 7px;border:1px solid transparent;border-radius:9px;background:transparent;color:#746881;font:600 11px 'DM Sans',system-ui,sans-serif;white-space:nowrap;transition:background .15s,color .15s,box-shadow .15s}
+.auth-connect-shell .owner-auth-modes button:hover{background:#eee5f6;color:#553675}
+.auth-connect-shell .owner-auth-modes button[aria-pressed="true"]{border-color:#7541ad;background:linear-gradient(135deg,#804db8,#66329d);color:#fff;box-shadow:0 4px 11px rgba(104,51,157,.2)}
+.auth-connect-shell .owner-auth-modes button:focus-visible,.auth-connect-shell .back-to-auth:focus-visible{outline:3px solid rgba(132,78,184,.3);outline-offset:2px}
+.auth-connect-shell .connect-submit{min-height:52px;margin-top:17px;padding:0 17px;border:1px solid #6b329f;border-radius:11px;background:linear-gradient(135deg,#824bb8,#67339e);color:#fff;font:650 13px 'DM Sans',system-ui,sans-serif;box-shadow:0 8px 19px rgba(103,51,158,.2);transition:background .16s,transform .16s,box-shadow .16s}
+.auth-connect-shell .connect-submit:hover{background:linear-gradient(135deg,#7540ab,#58278d);box-shadow:0 10px 22px rgba(103,51,158,.25);transform:translateY(-1px)}
+.auth-connect-shell .connect-submit:focus-visible{outline:3px solid rgba(132,78,184,.3);outline-offset:3px}
+.auth-connect-shell .connect-submit:disabled{cursor:wait;opacity:.76;transform:none}
+.auth-connect-shell .connect-submit span{font-size:19px}
+.auth-connect-shell .connect-error{margin-top:14px;padding:11px 12px;border-color:#f0d6de;border-radius:10px;background:#fff7fa;color:#a52f57;font-size:12px}
+.auth-connect-shell .connect-security{margin-top:18px;border-color:#ebe4f0;border-radius:11px;background:#faf8fc}
+.auth-connect-shell .security-check{background:#f0e7f8;color:#73409f}
+.auth-connect-shell .connect-security p{color:#756b80;font-size:10px;line-height:1.6}
+.auth-connect-shell .connect-footer{color:#968d9e;font-size:8px}
+.auth-connect-shell .back-to-auth{color:#7042a1;font-size:10px}
+.auth-connect-shell .back-to-auth:hover{color:#4b286d}
+@media(max-width:1000px){.auth-connect-shell{padding:18px;gap:16px;grid-template-columns:minmax(0,1fr) minmax(390px,.98fr)}.auth-connect-shell .connect-story{padding:26px 24px 21px}.auth-connect-shell .auth-main{padding:16px}}
+@media(max-width:760px){.auth-connect-shell{max-width:620px;padding:12px;gap:12px}.auth-connect-shell .connect-story{border-radius:17px}.auth-connect-shell .auth-main{padding:4px 5px 10px}.auth-connect-shell .auth-card{padding:28px 26px 23px}}
+@media(max-width:480px){.auth-connect-shell{padding:0 0 15px;gap:0}.auth-connect-shell .connect-story{border-radius:0 0 18px 18px}.auth-connect-shell .auth-main{padding:16px 14px 8px}.auth-connect-shell .auth-card{padding:24px 19px 20px;border-radius:15px}.auth-connect-shell .auth-card-head h2{font-size:27px}.auth-connect-shell .owner-auth-modes{gap:3px;padding:3px}.auth-connect-shell .owner-auth-modes button{padding:10px 4px;font-size:10px}.auth-connect-shell .connect-key-field input{font-size:12px}}
+
+@media(max-width:760px){.auth-connect-shell{grid-template-columns:minmax(0,1fr)}.auth-connect-shell .connect-feature-list,.auth-connect-shell .connect-preview{display:none!important}.auth-connect-shell .connect-story{min-height:0;padding:22px 22px 18px}.auth-connect-shell .connect-story-copy{margin:25px 0 0}.auth-connect-shell .connect-story-copy h1{font-size:34px}.auth-connect-shell .showcase-foot{margin-top:18px;padding-top:0}}
+@media(max-width:480px){.auth-connect-shell .connect-story{padding:19px 18px 15px}.auth-connect-shell .connect-story-copy{margin:20px 0 0}.auth-connect-shell .connect-story-copy h1{font-size:31px;margin:9px 0}.auth-connect-shell .auth-main{padding:14px 13px 8px}}

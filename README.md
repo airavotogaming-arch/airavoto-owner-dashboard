@@ -30,13 +30,13 @@ Add these environment variables to the existing Render web service:
 
 Do not put credentials in source control, chat, or client-side settings. Render should hold these values as encrypted environment variables. If B2 is unconfigured in production, the snapshot API reports storage unavailable and never silently uses ephemeral local files.
 
-## Owner accounts and persistent database
+## Owner accounts in Backblaze B2
 
-Owner accounts, café claims, and sessions require a persistent PostgreSQL database. Configure a Render Postgres instance for the owner dashboard and set its **internal** connection string as `DATABASE_URL` on the web service. Do not use SQLite, the service filesystem, or a temporary database for production account data.
+Owner accounts, salted password hashes, café claims, and session-revocation versions are stored in the existing private B2 bucket at `owner-accounts/registry-v1.json`. The registry is encrypted with AES-256-GCM using a key derived from the stable owner-session secret. Passwords are separately hashed with scrypt, and POS keys are never stored—only their SHA-256 digests are retained. Signed HttpOnly session cookies are stateless, so logging in does not create a new B2 object version. POS snapshots remain separate under `snapshots/`.
 
-Set `OWNER_SESSION_SECRET` to a randomly generated secret with at least 32 characters. Keep the same value across deploys and restarts; rotating or replacing it invalidates signed owner sessions. Store it only as an encrypted Render environment variable. Never commit it or include it in logs. `/api/health` reports whether database and session-secret configuration is present without returning either value; `accountsReady` is true only when the database schema initialized and the session secret is valid.
+Set `OWNER_SESSION_SECRET` to a randomly generated secret with at least 32 characters in Render. Keep the same value across deploys and restarts: changing it invalidates sessions and makes the encrypted account registry unreadable. Store it only as an encrypted Render environment variable. Never commit it or include it in logs. `/api/health` reports account-storage readiness without returning the secret.
 
-The server creates `owner_accounts`, `owner_store_claims`, and `owner_sessions` tables on startup. Passwords are stored as salted scrypt hashes. Session cookies are HttpOnly, SameSite=Lax and Secure in production. Recovery requires the account email and a POS API key already claimed by that account; a successful reset revokes prior sessions. Accounts may link several cafés, but each POS key can be claimed by only one account. Deleting an account releases all café claims and their POS regeneration locks.
+Backblaze's S3-compatible `PutObject` reference documents plain object uploads and does not list conditional request headers ([Backblaze API reference](https://www.backblaze.com/apidocs/s3-put-object)); an integration report documents `If-None-Match` returning `501 NotImplemented` from B2 ([ClickHouse issue](https://github.com/ClickHouse/ClickHouse/issues/127483)). The owner registry therefore serializes updates within the dashboard process. Keep the Render service at a single instance; scaling it horizontally can cause concurrent registry writes to overwrite one another. Use a transactional database if multi-instance scaling is needed. Session cookies are HttpOnly, SameSite=Lax and Secure in production. Recovery requires the account email and a POS API key already claimed by that account; a successful reset revokes prior sessions. Accounts may link several cafés, but each POS key can be claimed by only one account. Deleting an account releases all café claims and their POS regeneration locks.
 
 ## POS key-regeneration lock
 
@@ -52,8 +52,8 @@ The Staff Activity page accepts an optional `snapshot.staff` object with `attend
 
 ## Render
 
-Use the existing Render web service connected to this repository and set its root directory to the repository root (or leave it blank), with `npm install` as the build command and `npm start` as the start command. Configure `DATABASE_URL`, a stable `OWNER_SESSION_SECRET`, and all existing B2 snapshot-storage settings before verifying production account registration and POS synchronization. Check `/api/health` for `storageReady: true` and `accountsReady: true`; health output does not expose credentials.
+Use the existing Render web service connected to this repository and set its root directory to the repository root (or leave it blank), with `npm install` as the build command and `npm start` as the start command. Keep the existing B2 snapshot-storage settings and set a stable `OWNER_SESSION_SECRET` before verifying production account registration and POS synchronization. Check `/api/health` for `storageReady: true`, `accountStorageReady: true`, and `accountsReady: true`; health output does not expose credentials.
 
 ## Tests
 
-Run `npm test`. Integration tests use synthetic API keys, an in-memory account-store adapter, and a local S3-compatible mock; they do not contact the production database, Backblaze, or Render. Coverage includes registration, login, recovery, café isolation, account deletion/claim release, POS lock state, snapshot persistence, and revenue-history date handling.
+Run `npm test`. Integration tests use synthetic API keys and a local S3-compatible mock; they do not contact Backblaze or Render. Coverage includes encrypted B2-backed registration/login/recovery, café isolation, account deletion/claim release, POS lock state, snapshot persistence, and revenue-history date handling.

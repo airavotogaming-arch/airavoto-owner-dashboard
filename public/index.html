@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#f3f2f5" />
+  <meta name="theme-color" content="#6f36b8" />
   <title>Airavoto Owner Cloud</title>
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/auth-preview.css" />
@@ -63,7 +63,7 @@
       <div class="auth-card connect-card">
         <div class="auth-card-head"><span class="eyebrow purple">OWNER ACCOUNT</span><h2 id="connect-title">Sign in to your dashboard</h2><p id="auth-description">Use your owner account to securely view the cafés linked to your POS.</p></div>
         <div class="connect-key-field"><label for="account-email">OWNER EMAIL</label><div class="auth-input-wrap"><span aria-hidden="true">@</span><input id="account-email" type="email" autocomplete="email" placeholder="you@example.com" /></div></div>
-        <div class="connect-key-field"><label for="account-password" id="password-label">PASSWORD</label><div class="auth-input-wrap"><span aria-hidden="true">●</span><input id="account-password" type="password" autocomplete="current-password" placeholder="At least 12 characters" /></div></div>
+        <div class="connect-key-field"><label for="account-password" id="password-label">PASSWORD</label><div class="auth-input-wrap"><span aria-hidden="true">●</span><input id="account-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" placeholder="At least 12 characters" aria-describedby="password-help" /></div><small id="password-help">Use at least 12 characters. Passwords are stored as salted hashes.</small></div>
         <div class="connect-key-field" id="cafe-name-field" hidden><label for="account-cafe-name">CAFÉ NAME (OPTIONAL)</label><div class="auth-input-wrap"><span aria-hidden="true">⌂</span><input id="account-cafe-name" type="text" maxlength="120" placeholder="Your café name" /></div></div>
         <div class="connect-key-field" id="api-key-field" hidden><label for="api-key">POS API KEY</label><div class="auth-input-wrap"><span aria-hidden="true">⌘</span><input id="api-key" type="password" placeholder="airavoto_••••••••••••" autocomplete="off" aria-describedby="key-help" /></div><small id="key-help">In POS, open Settings → Owner Cloud Connection and copy the key.</small></div>
         <div class="owner-auth-modes" aria-label="Owner account actions"><button type="button" id="auth-login-mode" aria-pressed="true">Sign in</button><button type="button" id="auth-register-mode" aria-pressed="false">Create account</button><button type="button" id="auth-recovery-mode" aria-pressed="false">Recover access</button></div>

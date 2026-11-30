@@ -5,7 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { createMemoryAccountStore, createPostgresAccountStore } from "./lib/account-store.mjs";
+import { createB2AccountStore, createMemoryAccountStore } from "./lib/account-store.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -35,10 +35,12 @@ const b2 = missingB2.length === 0
 const isProduction = process.env.NODE_ENV === "production" || Boolean(process.env.RENDER_SERVICE_ID);
 const storageMode = b2 ? "backblaze-b2" : isProduction ? "unconfigured" : "local-json";
 const sessionSecret = process.env.OWNER_SESSION_SECRET?.trim() || "";
-let accountStore = process.env.OWNER_TEST_MODE === "true"
+const testAccountStore = process.env.OWNER_TEST_MODE === "true";
+const accountStorageMode = testAccountStore ? "test-memory" : b2 ? "backblaze-b2" : !isProduction ? "memory" : "unconfigured";
+let accountStore = testAccountStore || (!isProduction && !b2)
   ? createMemoryAccountStore()
-  : process.env.DATABASE_URL?.trim()
-    ? createPostgresAccountStore(process.env.DATABASE_URL.trim())
+  : b2 && sessionSecret.length >= 32
+    ? createB2AccountStore({ client: b2, bucket: b2Env.bucket, secret: sessionSecret })
     : null;
 const SESSION_COOKIE = "airavoto_owner_session";
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -66,6 +68,7 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public")));
+const asyncRoute = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 
 const hashKey = (value) => crypto.createHash("sha256").update(String(value || "")).digest("hex");
 const safeString = (value, fallback = "") => typeof value === "string" ? value : fallback;
@@ -97,7 +100,7 @@ function requireStorage(res) {
 
 function requireAccountServices(res) {
   if (!accountStore || sessionSecret.length < 32) {
-    res.status(503).json({ message: "Owner accounts are not configured. Set persistent DATABASE_URL and a stable OWNER_SESSION_SECRET of at least 32 characters." });
+    res.status(503).json({ message: "Owner accounts are not ready. Configure Backblaze B2 and a stable OWNER_SESSION_SECRET of at least 32 characters." });
     return false;
   }
   return true;
@@ -167,7 +170,7 @@ function storageErrorMessage(error, operation) {
 function safeEmail(value) { return boundedText(value, 254).toLowerCase(); }
 function validEmail(value) { return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value); }
 function validPassword(value) { return typeof value === "string" && value.length >= 12 && value.length <= 128; }
-function signSession(id, expiresAt) { return crypto.createHmac("sha256", sessionSecret).update(`${id}.${expiresAt}`).digest("base64url"); }
+function signSession(accountId, expiresAt, sessionVersion) { return crypto.createHmac("sha256", sessionSecret).update(`${accountId}.${expiresAt}.${sessionVersion}`).digest("base64url"); }
 function sessionCookie(value, maxAge) {
   const secure = isProduction ? "; Secure" : "";
   return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
@@ -177,26 +180,32 @@ function readCookie(req, name) {
   const entry = safeString(req.headers.cookie).split(";").map((part) => part.trim()).find((part) => part.startsWith(`${name}=`));
   return entry ? decodeURIComponent(entry.slice(name.length + 1)) : "";
 }
+function verifiedSession(req) {
+  const parts = readCookie(req, SESSION_COOKIE).split(".");
+  if (parts.length !== 4) return null;
+  const [accountId, expiresText, versionText, signature] = parts;
+  const expiresAt = Number(expiresText);
+  const sessionVersion = Number(versionText);
+  if (!accountId || !Number.isSafeInteger(expiresAt) || expiresAt <= Date.now() || !Number.isSafeInteger(sessionVersion) || sessionVersion < 0) return null;
+  const expected = Buffer.from(signSession(accountId, expiresAt, sessionVersion));
+  const supplied = Buffer.from(signature || "");
+  if (expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied)) return null;
+  return { accountId, expiresAt, sessionVersion };
+}
 async function issueSession(res, accountId) {
-  const id = crypto.randomBytes(32).toString("base64url");
+  const account = await accountStore.getAccount(accountId);
+  if (!account) throw new Error("Owner account could not be loaded for a session");
+  const sessionVersion = Number(account.sessionVersion || 0);
   const expiresAt = Date.now() + SESSION_TTL_MS;
-  await accountStore.createSession({ id, accountId, expiresAt });
-  const signature = signSession(id, expiresAt);
-  res.setHeader("Set-Cookie", sessionCookie(`${id}.${expiresAt}.${signature}`, Math.floor(SESSION_TTL_MS / 1000)));
+  const signature = signSession(accountId, expiresAt, sessionVersion);
+  res.setHeader("Set-Cookie", sessionCookie(`${accountId}.${expiresAt}.${sessionVersion}.${signature}`, Math.floor(SESSION_TTL_MS / 1000)));
 }
 async function currentAccount(req, res) {
   if (!requireAccountServices(res)) return null;
-  const parts = readCookie(req, SESSION_COOKIE).split(".");
-  if (parts.length !== 3) return null;
-  const [id, expiresText, signature] = parts;
-  const expiresAt = Number(expiresText);
-  if (!id || !Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()) return null;
-  const expected = Buffer.from(signSession(id, expiresAt));
-  const supplied = Buffer.from(signature || "");
-  if (expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied)) return null;
-  const session = await accountStore.getSession(id);
-  if (!session || Number(session.expiresAt) !== expiresAt) return null;
+  const session = verifiedSession(req);
+  if (!session) return null;
   const account = await accountStore.getAccount(session.accountId);
+  if (Number(account?.sessionVersion || 0) !== session.sessionVersion) return null;
   return account || null;
 }
 async function requireAccount(req, res) {
@@ -242,13 +251,14 @@ app.get("/api/health", (_req, res) => res.json({
   service: "airavoto-owner-dashboard",
   storage: storageMode,
   storageReady: storageMode !== "unconfigured",
+  accountStorage: accountStorageMode,
+  accountStorageReady: Boolean(accountStore),
   accountsReady: Boolean(accountStore && sessionSecret.length >= 32),
-  databaseConfigured: Boolean(process.env.DATABASE_URL?.trim()),
   sessionSecretConfigured: sessionSecret.length >= 32,
   now: new Date().toISOString(),
 }));
 
-app.post("/api/auth/register", async (req, res) => {
+app.post("/api/auth/register", asyncRoute(async (req, res) => {
   if (!requireAccountServices(res)) return;
   const email = safeEmail(req.body?.email);
   const password = req.body?.password;
@@ -272,9 +282,9 @@ app.post("/api/auth/register", async (req, res) => {
     console.error("owner account registration failed", { name: error?.name || "Error", code: error?.code || "" });
     res.status(500).json({ message: "Could not create owner account" });
   }
-});
+}));
 
-app.post("/api/auth/login", async (req, res) => {
+app.post("/api/auth/login", asyncRoute(async (req, res) => {
   if (!requireAccountServices(res)) return;
   const email = safeEmail(req.body?.email);
   const password = req.body?.password;
@@ -283,9 +293,9 @@ app.post("/api/auth/login", async (req, res) => {
   if (!account || !await verifyPassword(password, account.passwordHash)) return res.status(401).json({ message: "Email or password is incorrect" });
   await issueSession(res, account.id);
   res.json({ ok: true, email: account.email });
-});
+}));
 
-app.post("/api/auth/recover", async (req, res) => {
+app.post("/api/auth/recover", asyncRoute(async (req, res) => {
   if (!requireAccountServices(res)) return;
   const email = safeEmail(req.body?.email);
   const apiKey = safeString(req.body?.apiKey).trim();
@@ -296,23 +306,26 @@ app.post("/api/auth/recover", async (req, res) => {
   await accountStore.updatePasswordAndRevoke(account.id, await makePasswordHash(password));
   await issueSession(res, account.id);
   res.json({ ok: true, email: account.email });
-});
+}));
 
-app.post("/api/auth/logout", async (req, res) => {
+app.post("/api/auth/logout", asyncRoute(async (req, res) => {
   if (!requireAccountServices(res)) return;
-  const parts = readCookie(req, SESSION_COOKIE).split(".");
-  if (parts.length === 3) await accountStore.deleteSession(parts[0]);
+  const session = verifiedSession(req);
+  if (session) {
+    const account = await accountStore.getAccount(session.accountId);
+    if (account && Number(account.sessionVersion || 0) === session.sessionVersion) await accountStore.revokeSessions(account.id);
+  }
   clearSessionCookie(res);
   res.status(204).end();
-});
+}));
 
-app.get("/api/auth/me", async (req, res) => {
+app.get("/api/auth/me", asyncRoute(async (req, res) => {
   const account = await requireAccount(req, res);
   if (!account) return;
   res.json({ email: account.email });
-});
+}));
 
-app.get("/api/account/stores", async (req, res) => {
+app.get("/api/account/stores", asyncRoute(async (req, res) => {
   const account = await requireAccount(req, res);
   if (!account) return;
   if (!requireStorage(res)) return;
@@ -328,9 +341,9 @@ app.get("/api/account/stores", async (req, res) => {
     logStorageError("owner stores read failed", error);
     res.status(500).json({ message: storageErrorMessage(error, "read") });
   }
-});
+}));
 
-app.post("/api/account/stores", async (req, res) => {
+app.post("/api/account/stores", asyncRoute(async (req, res) => {
   const account = await requireAccount(req, res);
   if (!account) return;
   const apiKey = safeString(req.body?.apiKey).trim();
@@ -347,22 +360,22 @@ app.post("/api/account/stores", async (req, res) => {
     console.error("owner store claim failed", { name: error?.name || "Error", code: error?.code || "" });
     res.status(500).json({ message: "Could not link this POS store" });
   }
-});
+}));
 
-app.delete("/api/account/stores/:id", async (req, res) => {
+app.delete("/api/account/stores/:id", asyncRoute(async (req, res) => {
   const account = await requireAccount(req, res);
   if (!account) return;
   const removed = await accountStore.removeStore(account.id, boundedText(req.params.id, 80));
   res.status(removed ? 204 : 404).end();
-});
+}));
 
-app.delete("/api/account", async (req, res) => {
+app.delete("/api/account", asyncRoute(async (req, res) => {
   const account = await requireAccount(req, res);
   if (!account) return;
   await accountStore.deleteAccount(account.id);
   clearSessionCookie(res);
   res.status(204).end();
-});
+}));
 
 app.get("/api/owner-key/status", async (req, res) => {
   const apiKey = getApiKey(req);
@@ -417,6 +430,15 @@ app.get("/api/dashboard", async (req, res) => {
     logStorageError("dashboard read failed", error);
     res.status(500).json({ message: storageErrorMessage(error, "read") });
   }
+});
+
+app.use((error, req, res, _next) => {
+  if (res.headersSent) return;
+  const code = safeString(error?.Code || error?.code);
+  console.error("dashboard request failed", { path: safeString(req.path), name: safeString(error?.name, "Error"), code });
+  if (error?.status === 400 || error?.status === 413) return res.status(error.status).json({ message: "Request body is invalid or too large" });
+  const accountRequest = /^\/api\/(auth|account|owner-key)(\/|$)/.test(req.path);
+  res.status(accountRequest ? 503 : 500).json({ message: accountRequest ? "Owner account service is temporarily unavailable" : "Request could not be completed" });
 });
 
 app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
