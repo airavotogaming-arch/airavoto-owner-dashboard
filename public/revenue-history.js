@@ -26,6 +26,10 @@
       return {date:row.date, revenue:sum('revenue'), gaming:sum('gaming'), food:sum('food')};
     }).filter(row => Number.isFinite(row.revenue));
   }
+  function combineStoreHistories(records) {
+    if (!Array.isArray(records) || !records.length) return [];
+    return combineSeries(records.map(record => parseSeries(record?.snapshot?.totals?.dailyRevenue)));
+  }
   function periodBounds(period, today, historyStart = null, customStart = null, customEnd = null) {
     const end = dateValue(today);
     if (!end) return null;
@@ -49,5 +53,5 @@
     const {start: from, end: through} = bounds;
     return rows.filter(row => row.date >= from && row.date <= through);
   }
-  globalThis.RevenueHistory = { parseSeries, combineSeries, filterPeriod, periodBounds };
+  globalThis.RevenueHistory = { parseSeries, combineSeries, combineStoreHistories, filterPeriod, periodBounds };
 })();

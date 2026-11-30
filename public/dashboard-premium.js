@@ -40,7 +40,7 @@
     const show = value => value === null || !Number.isFinite(value) ? '—' : money(value);
     return `<div class="revenue-breakdown"><div class="breakdown-label">${breakdown.label}</div><div><span>Gaming revenue</span><strong>${show(breakdown.gaming)}</strong></div><div><span>Food revenue</span><strong>${show(breakdown.food)}</strong></div></div>`;
   }
-  function chartHtml(rows, period, today) {
+  function chartHtml(rows, period, today, hasHistory) {
     const bounds = RevenueHistory.periodBounds(period, today, rows[0]?.date, customRangeStart, customRangeEnd);
     const first = Date.parse(`${bounds.start}T00:00:00Z`), last = Date.parse(`${bounds.end}T00:00:00Z`);
     const max = Math.max(...rows.map(row => row.revenue), 0), scale = max || 1;
@@ -55,17 +55,18 @@
     const paths = segments.filter(segment => segment.length > 1).map(segment => { const path=line(segment); return `<path class="area-fill" d="${path} L ${segment[segment.length-1].x} 90 L ${segment[0].x} 90 Z"/><path class="area-line" d="${path}"/>`; }).join('');
     const middle = new Date((first + last) / 2).toISOString().slice(0,10);
     const ticks = first === last ? `<span style="left:50%" class="only">${formatDate(bounds.start)}</span>` : [bounds.start, middle, bounds.end].map((date,index) => `<span style="left:${index * 50}%" class="${index === 0 ? 'first' : index === 2 ? 'last' : ''}">${formatDate(date)}</span>`).join('');
-    const empty = rows.length ? '' : '<div class="chart-empty"><strong>No daily revenue data for this period</strong><span>Keep syncing the POS to build your history. The chart will fill in automatically.</span></div>';
+    const empty = rows.length ? '' : `<div class="chart-empty"><strong>${hasHistory ? 'No revenue records in this date range' : 'No daily revenue history in the latest POS sync'}</strong><span>${hasHistory ? 'Try a wider date interval to see recorded revenue.' : 'In POS, open Settings → Owner Cloud Connection, tap Sync now, then refresh this dashboard.'}</span></div>`;
     return `<div class="daily-chart" role="group" aria-label="Daily revenue from ${formatDate(bounds.start)} to ${formatDate(bounds.end)}${rows.length ? `, ${rows.length} recorded days` : ', no daily data yet'}"><div class="chart-values" aria-hidden="true"><span>${money(max)}</span><span>${money(max/2)}</span><span>${money(0)}</span></div><div class="chart-body"><div class="chart-canvas"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="revenue-area-gradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a783d8" stop-opacity=".3"/><stop offset="100%" stop-color="#a783d8" stop-opacity="0"/></linearGradient></defs><g class="daily-grid"><line x1="0" y1="10" x2="100" y2="10"/><line x1="0" y1="50" x2="100" y2="50"/><line x1="0" y1="90" x2="100" y2="90"/></g>${paths}</svg>${points.map(point => `<button type="button" class="daily-point" style="left:${point.x}%;top:${point.y}%" data-x="${point.x}" data-y="${point.y}" data-date="${point.date}" data-value="${point.revenue}" aria-label="${formatDate(point.date)}: ${money(point.revenue)}"><span></span></button>`).join('')}<div class="chart-tooltip" hidden><span></span><strong></strong></div>${empty}</div><div class="chart-dates">${ticks}</div></div></div><p class="chart-caption">${rows.length} recorded ${rows.length === 1 ? 'day' : 'days'} in the selected range · Missing days are not treated as zero</p>`;
   }
   function revenueContent(t) {
     const today = todayKey();
-    const rows = RevenueHistory.filterPeriod(dailyRevenue(), revenuePeriod, today, customRangeStart, customRangeEnd);
+    const history = dailyRevenue();
+    const rows = RevenueHistory.filterPeriod(history, revenuePeriod, today, customRangeStart, customRangeEnd);
     const month = revenuePeriod === 'monthly' ? snapshotTotal(t, 'monthRevenue') : null;
     const sum = rows.reduce((total,row) => total + row.revenue, 0);
     const total = month !== null ? month : rows.length && Number.isFinite(sum) ? sum : null;
     const label = revenuePeriod === 'custom' ? `Custom · ${formatDate(customRangeStart)} – ${formatDate(customRangeEnd)}` : month !== null ? 'Month to date' : rows.length ? `Revenue · ${rows.length} recorded ${rows.length === 1 ? 'day' : 'days'}` : 'Revenue';
-    const chart = chartHtml(rows, revenuePeriod, today);
+    const chart = chartHtml(rows, revenuePeriod, today, history.length > 0);
     const picker = revenuePeriod === 'custom' ? `<form class="custom-date-range" id="custom-revenue-range" novalidate><label for="custom-revenue-start">From date<input id="custom-revenue-start" name="start" type="date" value="${customRangeStart}" max="${today}" required></label><label for="custom-revenue-end">To date<input id="custom-revenue-end" name="end" type="date" value="${customRangeEnd}" max="${today}" required></label><button type="submit">Apply range</button><p class="custom-range-error" role="status" aria-live="polite"></p></form>` : '';
     const context = revenuePeriod === 'custom' ? rows.length ? 'Selected date range' : 'No daily data' : month !== null ? 'Latest POS total' : rows.length ? 'Available daily data' : 'No daily data';
     return `${picker}<div class="revenue-summary"><div><span>${label}</span><strong>${total === null ? '—' : money(total)}</strong></div><span class="revenue-context">${context}</span></div>${chart}${breakdownHtml(revenueBreakdown(rows))}`;

@@ -28,7 +28,34 @@ function snapshot(){ return record?.snapshot || {}; }
 function getStoreProfiles(){ try{return JSON.parse(localStorage.getItem('airavoto.owner.stores')||'[]')}catch{return[]} }
 function saveStoreProfile(key,name){ const profiles=getStoreProfiles().filter((item)=>item.key!==key); profiles.push({key,name:name||'Airavoto Gaming'}); localStorage.setItem('airavoto.owner.stores',JSON.stringify(profiles)); }
 async function fetchStoreRecord(key){ const res=await fetch('/api/dashboard',{headers:{'X-Airavoto-API-Key':key}}); const data=await res.json(); if(!res.ok)throw new Error(data.message||'Store connection failed'); return {...data,storeKey:key}; }
-function aggregateRecords(records){ if(records.length===1)return records[0]; const result={snapshot:{cafe:{name:'All Stores'},totals:{},active:{},inventory:{},membershipMetrics:{},retention:{},categoryMetrics:{},staff:{attendance:[],activity:[],permissions:{onShift:[],offShift:[]}}},updatedAt:new Date().toISOString()}; const sumKeys=(target,source,keys)=>keys.forEach((key)=>target[key]=(Number(target[key]||0)+Number(source?.[key]||0))); records.forEach((item)=>{const s=item.snapshot||{}; sumKeys(result.snapshot.totals,s.totals,['todayRevenue','todaySessions','foodRevenue','monthRevenue','expenses','bookings','memberships','cashRevenue','upiRevenue','cardRevenue']); sumKeys(result.snapshot.active,s.active,['activeSessions','onlineStations','totalStations']); sumKeys(result.snapshot.inventory,s.inventory,['trackedItems','lowStock']); const staff=s.staff||{}; result.snapshot.staff.attendance.push(...(Array.isArray(staff.attendance)?staff.attendance:[])); result.snapshot.staff.activity.push(...(Array.isArray(staff.activity)?staff.activity:[])); for(const action of staff.permissions?.onShift||[])if(!result.snapshot.staff.permissions.onShift.includes(action))result.snapshot.staff.permissions.onShift.push(action); for(const action of staff.permissions?.offShift||[])if(!result.snapshot.staff.permissions.offShift.includes(action))result.snapshot.staff.permissions.offShift.push(action); sumKeys(result.snapshot.membershipMetrics,s.membershipMetrics,['totalMembers','availableHours','sales','creditsRedeemedToday']); sumKeys(result.snapshot.retention,s.retention,['totalCustomers','repeatCustomers']); result.snapshot.retention.retentionRate=result.snapshot.retention.totalCustomers?Number(((result.snapshot.retention.repeatCustomers/result.snapshot.retention.totalCustomers)*100).toFixed(2)):0; result.snapshot.retention.averageVisits=Number(s.retention?.averageVisits||0); Object.entries(s.categoryMetrics||{}).forEach(([name,data])=>{if(!result.snapshot.categoryMetrics[name])result.snapshot.categoryMetrics[name]={sessions:0,revenue:0,activeSessions:0,totalStations:0}; sumKeys(result.snapshot.categoryMetrics[name],data,['sessions','revenue','activeSessions','totalStations']);}); const stamp=s.syncedAt||item.updatedAt||''; if(stamp>=(result.snapshot.syncedAt||''))result.snapshot.syncedAt=stamp;}); return result; }
+function aggregateRecords(records) {
+  if (records.length === 1) return records[0];
+  const result = {snapshot:{cafe:{name:'All Stores'},totals:{},active:{},inventory:{},membershipMetrics:{},retention:{},categoryMetrics:{},staff:{attendance:[],activity:[],permissions:{onShift:[],offShift:[]}}},updatedAt:new Date().toISOString()};
+  const sumKeys = (target, source, keys) => keys.forEach(key => target[key] = Number(target[key] || 0) + Number(source?.[key] || 0));
+  records.forEach(item => {
+    const s = item.snapshot || {};
+    sumKeys(result.snapshot.totals, s.totals, ['todayRevenue','todaySessions','foodRevenue','monthRevenue','expenses','bookings','memberships','cashRevenue','upiRevenue','cardRevenue']);
+    sumKeys(result.snapshot.active, s.active, ['activeSessions','onlineStations','totalStations']);
+    sumKeys(result.snapshot.inventory, s.inventory, ['trackedItems','lowStock']);
+    const staff = s.staff || {};
+    result.snapshot.staff.attendance.push(...(Array.isArray(staff.attendance) ? staff.attendance : []));
+    result.snapshot.staff.activity.push(...(Array.isArray(staff.activity) ? staff.activity : []));
+    for (const action of staff.permissions?.onShift || []) if (!result.snapshot.staff.permissions.onShift.includes(action)) result.snapshot.staff.permissions.onShift.push(action);
+    for (const action of staff.permissions?.offShift || []) if (!result.snapshot.staff.permissions.offShift.includes(action)) result.snapshot.staff.permissions.offShift.push(action);
+    sumKeys(result.snapshot.membershipMetrics, s.membershipMetrics, ['totalMembers','availableHours','sales','creditsRedeemedToday']);
+    sumKeys(result.snapshot.retention, s.retention, ['totalCustomers','repeatCustomers']);
+    result.snapshot.retention.retentionRate = result.snapshot.retention.totalCustomers ? Number(((result.snapshot.retention.repeatCustomers / result.snapshot.retention.totalCustomers) * 100).toFixed(2)) : 0;
+    result.snapshot.retention.averageVisits = Number(s.retention?.averageVisits || 0);
+    Object.entries(s.categoryMetrics || {}).forEach(([name, data]) => {
+      if (!result.snapshot.categoryMetrics[name]) result.snapshot.categoryMetrics[name] = {sessions:0,revenue:0,activeSessions:0,totalStations:0};
+      sumKeys(result.snapshot.categoryMetrics[name], data, ['sessions','revenue','activeSessions','totalStations']);
+    });
+    const stamp = s.syncedAt || item.updatedAt || '';
+    if (stamp >= (result.snapshot.syncedAt || '')) result.snapshot.syncedAt = stamp;
+  });
+  result.snapshot.totals.dailyRevenue = RevenueHistory.combineStoreHistories(records);
+  return result;
+}
 function populateStoreSelector(){ const select=$('store-select'); if(!select)return; const profiles=getStoreProfiles(); select.innerHTML='<option value="all">All Stores</option>'+profiles.map((item,index)=>`<option value="${index}">${item.name}</option>`).join(''); select.value=selectedStore; }
 function renderMetrics(){ const s=snapshot(),t=s.totals||{}; return `<div class="metrics">${metric('TODAY SALES',money(t.todayRevenue),'gaming + food')}${metric('SESSIONS',t.todaySessions||0,'completed sessions')}${metric('FOOD SALES',money(t.foodRevenue),'from orders')}${metric('EXPENSES',money(t.expenses),'recorded costs')}</div>`; }
 function renderChart(){

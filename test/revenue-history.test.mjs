@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../public/revenue-history.js';
 
-const { parseSeries, combineSeries, filterPeriod, periodBounds } = globalThis.RevenueHistory;
+const { parseSeries, combineSeries, combineStoreHistories, filterPeriod, periodBounds } = globalThis.RevenueHistory;
 
 test('daily history validates dates and amounts, keeps zero, and sorts without filling gaps', () => {
   const rows = parseSeries([{date:'2026-11-03', revenue:0, gamingRevenue:0, foodRevenue:0}, {date:'2026-11-01', revenue:120, gamingRevenue:100, foodRevenue:20}]);
@@ -19,6 +19,15 @@ test('multi-store history includes only dates supplied by every store', () => {
   assert.deepEqual(combineSeries([first,second]), [{date:'2026-11-01',revenue:140,gaming:110,food:30}]);
   assert.deepEqual(combineSeries([first,[]]), []);
   assert.equal(combineSeries([first,parseSeries([{date:'2026-11-01',revenue:40}])])[0].gaming, null);
+});
+
+test('multi-store snapshots retain their daily revenue history when aggregated', () => {
+  const records = [
+    {snapshot:{totals:{dailyRevenue:[{date:'2026-11-01',revenue:100,gamingRevenue:80,foodRevenue:20}]}}},
+    {snapshot:{totals:{dailyRevenue:[{date:'2026-11-01',revenue:40,gamingRevenue:30,foodRevenue:10}]}}},
+  ];
+  assert.deepEqual(combineStoreHistories(records), [{date:'2026-11-01',revenue:140,gaming:110,food:30}]);
+  assert.deepEqual(combineStoreHistories([records[0],{snapshot:{totals:{}}}]), []);
 });
 
 test('Daily, Weekly, Monthly, and All history filter to the expected dates', () => {
