@@ -31,7 +31,7 @@
       </div>
       <div class="connect-preview" aria-label="Illustration of a daily revenue line chart">
         <div class="connect-preview-head"><div><span>REVENUE</span><b>Daily income trend</b></div><small>PREVIEW</small></div>
-        <div class="connect-preview-chart"><svg viewBox="0 0 560 138" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="connect-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#b7a4cf" stop-opacity=".26"/><stop offset="100%" stop-color="#b7a4cf" stop-opacity="0"/></linearGradient></defs><path class="connect-chart-area" fill="url(#connect-area-login)" d="M0 105 C38 94 48 88 82 94 S124 103 160 75 S220 65 242 78 S292 92 320 52 S371 58 400 44 S462 61 485 30 S528 42 560 18 V138 H0 Z"/><path class="connect-chart-line" d="M0 105 C38 94 48 88 82 94 S124 103 160 75 S220 65 242 78 S292 92 320 52 S371 58 400 44 S462 61 485 30 S528 42 560 18"/><circle cx="560" cy="18" r="4"/></svg></div>
+        <div class="connect-preview-chart"><svg viewBox="0 0 560 138" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="connect-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#b7a4cf" stop-opacity=".26"/><stop offset="100%" stop-color="#b7a4cf" stop-opacity="0"/></linearGradient></defs><path class="connect-chart-area" fill="url(#connect-area)" d="M0 105 C38 94 48 88 82 94 S124 103 160 75 S220 65 242 78 S292 92 320 52 S371 58 400 44 S462 61 485 30 S528 42 560 18 V138 H0 Z"/><path class="connect-chart-line" d="M0 105 C38 94 48 88 82 94 S124 103 160 75 S220 65 242 78 S292 92 320 52 S371 58 400 44 S462 61 485 30 S528 42 560 18"/><circle cx="560" cy="18" r="4"/></svg></div>
         <div class="connect-preview-days"><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span></div>
       </div>
       <div class="showcase-foot"><span>POS · SALES · OPERATIONS</span><span>PRIVATE OWNER CONSOLE</span></div>
@@ -39,10 +39,10 @@
     <section class="auth-main" aria-labelledby="login-title">
       <div class="auth-topline"><span class="connect-access-pill"><i aria-hidden="true"></i> PRIVATE OWNER ACCESS</span><span class="auth-top-note">STEP 1 OF 2</span></div>
       <div class="auth-card">
-        <div class="auth-card-head"><span class="eyebrow purple">OWNER LOGIN</span><h2 id="login-title">Welcome to your dashboard</h2><p>Sign in securely through the POS connection linked to your business.</p></div>
-        <div class="login-note">Your POS API key is your secure sign-in. No separate username or password is needed.</div>
-        <button type="button" id="show-connect" class="connect-submit login-next">Continue to POS connection <span aria-hidden="true">→</span></button>
-        <p class="login-help">You’ll find your key in POS → Settings → Owner Cloud Connection.</p>
+        <div class="auth-card-head"><span class="eyebrow purple">OWNER ACCOUNT</span><h2 id="login-title">Welcome to your dashboard</h2><p>Sign in to your private owner account to view the cafés linked to your business.</p></div>
+        <div class="login-note">Your account password protects dashboard access. A POS key is used only to link or recover a café account.</div>
+        <button type="button" id="show-connect" class="connect-submit login-next">Continue to owner sign in <span aria-hidden="true">→</span></button>
+        <p class="login-help">New here? Choose Create account and link a synced café with its POS key.</p>
       </div>
       <footer class="connect-footer"><span>© AIRAVOTO GAMING</span><span>OWNER CLOUD</span></footer>
     </section>
@@ -61,11 +61,15 @@
     <section class="auth-main auth-connect-main" aria-labelledby="connect-title">
       <div class="auth-topline"><button type="button" id="back-to-auth" class="back-to-auth">← Back to owner login</button><span class="auth-top-note">STEP 2 OF 2</span></div>
       <div class="auth-card connect-card">
-        <div class="auth-card-head"><span class="eyebrow purple">SECURE POS CONNECTION</span><h2 id="connect-title">Connect your POS</h2><p>Enter the private API key from your Airavoto POS to open this store’s owner dashboard.</p></div>
-        <div class="connect-key-field"><label for="api-key">POS API KEY</label><div class="auth-input-wrap"><span aria-hidden="true">⌘</span><input id="api-key" type="password" placeholder="airavoto_••••••••••••" autocomplete="off" aria-describedby="key-help" /></div><small id="key-help">In POS, open Settings → Owner Cloud Connection and copy the key.</small></div>
-        <button type="button" id="connect-button" class="connect-submit">Connect to dashboard <span aria-hidden="true">→</span></button>
+        <div class="auth-card-head"><span class="eyebrow purple">OWNER ACCOUNT</span><h2 id="connect-title">Sign in to your dashboard</h2><p id="auth-description">Use your owner account to securely view the cafés linked to your POS.</p></div>
+        <div class="connect-key-field"><label for="account-email">OWNER EMAIL</label><div class="auth-input-wrap"><span aria-hidden="true">@</span><input id="account-email" type="email" autocomplete="email" placeholder="you@example.com" /></div></div>
+        <div class="connect-key-field"><label for="account-password" id="password-label">PASSWORD</label><div class="auth-input-wrap"><span aria-hidden="true">●</span><input id="account-password" type="password" autocomplete="current-password" placeholder="At least 12 characters" /></div></div>
+        <div class="connect-key-field" id="cafe-name-field" hidden><label for="account-cafe-name">CAFÉ NAME (OPTIONAL)</label><div class="auth-input-wrap"><span aria-hidden="true">⌂</span><input id="account-cafe-name" type="text" maxlength="120" placeholder="Your café name" /></div></div>
+        <div class="connect-key-field" id="api-key-field" hidden><label for="api-key">POS API KEY</label><div class="auth-input-wrap"><span aria-hidden="true">⌘</span><input id="api-key" type="password" placeholder="airavoto_••••••••••••" autocomplete="off" aria-describedby="key-help" /></div><small id="key-help">In POS, open Settings → Owner Cloud Connection and copy the key.</small></div>
+        <div class="owner-auth-modes" aria-label="Owner account actions"><button type="button" id="auth-login-mode" aria-pressed="true">Sign in</button><button type="button" id="auth-register-mode" aria-pressed="false">Create account</button><button type="button" id="auth-recovery-mode" aria-pressed="false">Recover access</button></div>
+        <button type="button" id="connect-button" class="connect-submit">Sign in <span aria-hidden="true">→</span></button>
         <p id="error" class="connect-error" role="alert" hidden></p>
-        <div class="connect-security"><span class="security-check" aria-hidden="true">✓</span><p>Your key is used to verify the POS connection and is kept in this browser session.</p></div>
+        <div class="connect-security"><span class="security-check" aria-hidden="true">✓</span><p>Your café’s POS key is used only to link or recover its owner account. Dashboard access is isolated to your linked cafés.</p></div>
       </div>
       <footer class="connect-footer"><span>© AIRAVOTO GAMING</span><span>OWNER CLOUD</span></footer>
     </section>
@@ -85,6 +89,7 @@
   </div>
   <script src="/staff-page.js"></script>
   <script src="/staff-access.js"></script>
+  <script src="/account-auth.js"></script>
   <script src="/app.js"></script>
   <script src="/revenue-history.js"></script>
   <script src="/dashboard-premium.js"></script>

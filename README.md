@@ -11,9 +11,9 @@ npm install
 npm start
 ```
 
-Open `http://localhost:10000`. When B2 settings are absent outside Render/production, development uses `data/snapshot.json`. This file-based adapter is for local development only; production never writes snapshots to the service filesystem.
+Open `http://localhost:10000`. Without B2 settings outside Render/production, development stores POS snapshots in `data/snapshot.json`. The file adapter is for local development only; production never writes snapshots to the service filesystem.
 
-## Production storage: Backblaze B2
+## Production snapshot storage: Backblaze B2
 
 Create a **private** B2 bucket and a dedicated, bucket-restricted S3-compatible application key with read and write access. Do not use the account password or master application key. The key must be able to read and write files in the selected bucket. Copy the bucket's S3 endpoint and region from Backblaze.
 
@@ -26,33 +26,34 @@ Add these environment variables to the existing Render web service:
 | `B2_BUCKET` | The exact private bucket name |
 | `B2_KEY_ID` | The scoped B2 application key ID |
 | `B2_APPLICATION_KEY` | The scoped B2 application key secret |
+| `B2_FORCE_PATH_STYLE` | Set to `true` only when the configured S3-compatible endpoint requires path-style bucket addressing |
 
-Do not put credentials in source control, chat, or client-side settings. Render should hold these values as encrypted environment variables. If B2 is unconfigured in production, the API reports storage unavailable and does not silently use ephemeral local files.
+Do not put credentials in source control, chat, or client-side settings. Render should hold these values as encrypted environment variables. If B2 is unconfigured in production, the snapshot API reports storage unavailable and never silently uses ephemeral local files.
+
+## Owner accounts and persistent database
+
+Owner accounts, café claims, and sessions require a persistent PostgreSQL database. Configure a Render Postgres instance for the owner dashboard and set its **internal** connection string as `DATABASE_URL` on the web service. Do not use SQLite, the service filesystem, or a temporary database for production account data.
+
+Set `OWNER_SESSION_SECRET` to a randomly generated secret with at least 32 characters. Keep the same value across deploys and restarts; rotating or replacing it invalidates signed owner sessions. Store it only as an encrypted Render environment variable. Never commit it or include it in logs. `/api/health` reports whether database and session-secret configuration is present without returning either value; `accountsReady` is true only when the database schema initialized and the session secret is valid.
+
+The server creates `owner_accounts`, `owner_store_claims`, and `owner_sessions` tables on startup. Passwords are stored as salted scrypt hashes. Session cookies are HttpOnly, SameSite=Lax and Secure in production. Recovery requires the account email and a POS API key already claimed by that account; a successful reset revokes prior sessions. Accounts may link several cafés, but each POS key can be claimed by only one account. Deleting an account releases all café claims and their POS regeneration locks.
+
+## POS key-regeneration lock
+
+Before replacing an existing Owner Cloud API key, the POS checks `GET /api/owner-key/status` with `X-Airavoto-API-Key`. A claimed key returns `{ "locked": true }`; an unclaimed key returns `{ "locked": false }`. The POS blocks regeneration if the key is claimed, the lock cannot be reached, or the service returns an invalid/error response. Deleting the dashboard account removes the claim, after which POS can verify the unlocked status and regenerate. Initial key generation is allowed because no existing key is being replaced.
 
 ## POS API contract
 
-The POS sends a sanitized snapshot to `POST /api/sync` with the API key in the `X-Airavoto-API-Key` header. The dashboard reads the latest record through `GET /api/dashboard` using the same header. For compatibility, the server still accepts the existing query-string/body key forms, but the dashboard UI now uses the header. The server stores only the key's SHA-256 digest as the B2 object identifier (`snapshots/<digest>.json`); it never stores the raw API key. A valid key without a prior POS sync receives `404 No POS sync found for this API key`.
+The POS sends a sanitized snapshot to `POST /api/sync` with the API key in the `X-Airavoto-API-Key` header. The dashboard reads the latest record through `GET /api/dashboard` using the same header for the compatibility API. The server stores only the key's SHA-256 digest as the B2 object identifier (`snapshots/<digest>.json`); it never stores the raw API key. A valid key without a prior POS sync receives `404 No POS sync found for this API key`.
 
-The backend preserves the POS snapshot's cafe, totals, active, inventory, membership, retention, and device-category summaries. The `/api/health` endpoint reports the configured storage mode and readiness without revealing secrets.
+Authenticated owner sessions use `/api/account/stores` to read and link only their own claimed café snapshots. The raw POS key is never returned by account endpoints. The health endpoint reports configured storage/account readiness without revealing secrets.
 
-The Staff Activity page accepts an optional `snapshot.staff` object with `attendance` (clock-in/out records), `activity` (staff events), and `permissions.onShift` / `permissions.offShift` (arrays of allowed actions). The API allowlists and bounds those fields before storage. Existing POS snapshots without `staff` continue to work and render an honest empty state. This dashboard repository does not create clock-in/out records or define POS access rules; the POS sync producer must include the optional staff data for it to appear.
-
-Example optional payload:
-
-```json
-{
-  "staff": {
-    "attendance": [{ "name": "Staff member", "role": "Operator", "clockInAt": "2026-11-29T09:00:00+05:30", "clockOutAt": null, "status": "On shift" }],
-    "activity": [{ "staffName": "Staff member", "action": "Updated inventory", "details": "Item stock changed", "createdAt": "2026-11-29T09:12:00+05:30" }],
-    "permissions": { "onShift": ["View sessions"], "offShift": ["View personal schedule"] }
-  }
-}
-```
+The Staff Activity page accepts an optional `snapshot.staff` object with `attendance` (clock-in/out records), `activity` (staff events), and `permissions.onShift` / `permissions.offShift` (arrays of allowed actions). The API allowlists and bounds those fields before storage. Existing POS snapshots without `staff` continue to work and render an honest empty state. The POS sync producer must include the optional staff data for it to appear.
 
 ## Render
 
-Use the existing Render web service connected to this repository and set its root directory to the repository root (or leave it blank), with `npm install` as the build command and `npm start` as the start command. Set all five B2 environment variables above before verifying a production sync. The service does not require PostgreSQL.
+Use the existing Render web service connected to this repository and set its root directory to the repository root (or leave it blank), with `npm install` as the build command and `npm start` as the start command. Configure `DATABASE_URL`, a stable `OWNER_SESSION_SECRET`, and all existing B2 snapshot-storage settings before verifying production account registration and POS synchronization. Check `/api/health` for `storageReady: true` and `accountsReady: true`; health output does not expose credentials.
 
 ## Tests
 
-Run `npm test`. Integration tests use synthetic API keys and a local S3-compatible mock; they do not contact Backblaze or use production credentials.
+Run `npm test`. Integration tests use synthetic API keys, an in-memory account-store adapter, and a local S3-compatible mock; they do not contact the production database, Backblaze, or Render. Coverage includes registration, login, recovery, café isolation, account deletion/claim release, POS lock state, snapshot persistence, and revenue-history date handling.

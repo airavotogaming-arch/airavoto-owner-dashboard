@@ -2,8 +2,10 @@ import express from "express";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { createMemoryAccountStore, createPostgresAccountStore } from "./lib/account-store.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -20,9 +22,7 @@ const missingB2 = Object.entries(b2Env)
   .filter(([, value]) => !value)
   .map(([name]) => ({ endpoint: "B2_ENDPOINT", region: "B2_REGION", bucket: "B2_BUCKET", keyId: "B2_KEY_ID", applicationKey: "B2_APPLICATION_KEY" })[name]);
 const hasAnyB2 = Object.values(b2Env).some(Boolean);
-if (hasAnyB2 && missingB2.length) {
-  throw new Error(`Incomplete Backblaze B2 configuration. Missing: ${missingB2.join(", ")}`);
-}
+if (hasAnyB2 && missingB2.length) throw new Error(`Incomplete Backblaze B2 configuration. Missing: ${missingB2.join(", ")}`);
 
 const b2 = missingB2.length === 0
   ? new S3Client({
@@ -34,13 +34,32 @@ const b2 = missingB2.length === 0
   : null;
 const isProduction = process.env.NODE_ENV === "production" || Boolean(process.env.RENDER_SERVICE_ID);
 const storageMode = b2 ? "backblaze-b2" : isProduction ? "unconfigured" : "local-json";
+const sessionSecret = process.env.OWNER_SESSION_SECRET?.trim() || "";
+let accountStore = process.env.OWNER_TEST_MODE === "true"
+  ? createMemoryAccountStore()
+  : process.env.DATABASE_URL?.trim()
+    ? createPostgresAccountStore(process.env.DATABASE_URL.trim())
+    : null;
+const SESSION_COOKIE = "airavoto_owner_session";
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const scrypt = promisify(crypto.scrypt);
+
+if (accountStore) {
+  try { await accountStore.initialize(); }
+  catch (error) {
+    console.error("owner account database initialization failed", { name: error?.name || "Error", code: error?.code || "" });
+    await accountStore.close().catch(() => {});
+    accountStore = null;
+    // Keep public health and POS snapshot APIs available; account operations fail closed.
+  }
+}
 
 app.use((req, res, next) => {
   const allowedOrigin = process.env.ALLOWED_ORIGIN || req.headers.origin || "*";
   res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
   res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Airavoto-API-Key");
-  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
   if (req.method === "OPTIONS") return res.sendStatus(204);
   next();
 });
@@ -70,7 +89,15 @@ async function ensureStore() {
 
 function requireStorage(res) {
   if (storageMode === "unconfigured") {
-    res.status(503).json({ message: "Cloud storage is not configured. Add the Backblaze B2 settings to the Render service." });
+    res.status(503).json({ message: "Cloud snapshot storage is not configured. Add the existing Backblaze B2 settings to the Render service." });
+    return false;
+  }
+  return true;
+}
+
+function requireAccountServices(res) {
+  if (!accountStore || sessionSecret.length < 32) {
+    res.status(503).json({ message: "Owner accounts are not configured. Set persistent DATABASE_URL and a stable OWNER_SESSION_SECRET of at least 32 characters." });
     return false;
   }
   return true;
@@ -96,9 +123,13 @@ async function saveSnapshot(apiKey, snapshot) {
 }
 
 async function readSnapshot(apiKey) {
+  return readSnapshotByHash(hashKey(apiKey));
+}
+
+async function readSnapshotByHash(digest) {
   if (b2) {
     try {
-      const result = await b2.send(new GetObjectCommand({ Bucket: b2Env.bucket, Key: objectKeyFor(apiKey) }));
+      const result = await b2.send(new GetObjectCommand({ Bucket: b2Env.bucket, Key: `snapshots/${digest}.json` }));
       const text = await result.Body.transformToString();
       return JSON.parse(text);
     } catch (error) {
@@ -109,7 +140,7 @@ async function readSnapshot(apiKey) {
   }
   try {
     const store = JSON.parse(await fs.readFile(dataFile, "utf8"));
-    return store[hashKey(apiKey)] || null;
+    return store[digest] || null;
   } catch (error) {
     if (error?.code === "ENOENT") return null;
     throw error;
@@ -121,7 +152,6 @@ function getApiKey(req) {
 }
 
 function logStorageError(event, error) {
-  // Never serialize SDK errors or request objects; only log non-secret error identifiers.
   console.error(event, { name: safeString(error?.name, "Error"), code: safeString(error?.Code || error?.code) });
 }
 
@@ -134,13 +164,219 @@ function storageErrorMessage(error, operation) {
   return operation === "store" ? "Cloud snapshot could not be stored" : "Cloud snapshot could not be read";
 }
 
+function safeEmail(value) { return boundedText(value, 254).toLowerCase(); }
+function validEmail(value) { return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value); }
+function validPassword(value) { return typeof value === "string" && value.length >= 12 && value.length <= 128; }
+function signSession(id, expiresAt) { return crypto.createHmac("sha256", sessionSecret).update(`${id}.${expiresAt}`).digest("base64url"); }
+function sessionCookie(value, maxAge) {
+  const secure = isProduction ? "; Secure" : "";
+  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+}
+function clearSessionCookie(res) { res.setHeader("Set-Cookie", sessionCookie("", 0)); }
+function readCookie(req, name) {
+  const entry = safeString(req.headers.cookie).split(";").map((part) => part.trim()).find((part) => part.startsWith(`${name}=`));
+  return entry ? decodeURIComponent(entry.slice(name.length + 1)) : "";
+}
+async function issueSession(res, accountId) {
+  const id = crypto.randomBytes(32).toString("base64url");
+  const expiresAt = Date.now() + SESSION_TTL_MS;
+  await accountStore.createSession({ id, accountId, expiresAt });
+  const signature = signSession(id, expiresAt);
+  res.setHeader("Set-Cookie", sessionCookie(`${id}.${expiresAt}.${signature}`, Math.floor(SESSION_TTL_MS / 1000)));
+}
+async function currentAccount(req, res) {
+  if (!requireAccountServices(res)) return null;
+  const parts = readCookie(req, SESSION_COOKIE).split(".");
+  if (parts.length !== 3) return null;
+  const [id, expiresText, signature] = parts;
+  const expiresAt = Number(expiresText);
+  if (!id || !Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()) return null;
+  const expected = Buffer.from(signSession(id, expiresAt));
+  const supplied = Buffer.from(signature || "");
+  if (expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied)) return null;
+  const session = await accountStore.getSession(id);
+  if (!session || Number(session.expiresAt) !== expiresAt) return null;
+  const account = await accountStore.getAccount(session.accountId);
+  return account || null;
+}
+async function requireAccount(req, res) {
+  const account = await currentAccount(req, res);
+  if (!account && !res.headersSent) res.status(401).json({ message: "Sign in to your owner account" });
+  return account;
+}
+async function makePasswordHash(password) {
+  const salt = crypto.randomBytes(16);
+  const derived = await scrypt(password, salt, 64, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+  return `${salt.toString("hex")}:${Buffer.from(derived).toString("hex")}`;
+}
+async function verifyPassword(password, stored) {
+  const [saltHex, digestHex] = safeString(stored).split(":");
+  if (!/^[0-9a-f]{32}$/i.test(saltHex || "") || !/^[0-9a-f]{128}$/i.test(digestHex || "")) return false;
+  const derived = Buffer.from(await scrypt(password, Buffer.from(saltHex, "hex"), 64, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }));
+  const expected = Buffer.from(digestHex, "hex");
+  return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+}
+function claimError(res, error) {
+  if (error?.code === "STORE_CLAIMED") {
+    res.status(409).json({ message: "This POS key is already linked to another owner account. Ask that account owner to remove the store or delete their account." });
+    return true;
+  }
+  return false;
+}
+async function verifySnapshotKey(apiKey, res) {
+  if (apiKey.length < 24) { res.status(400).json({ message: "Enter a valid POS API key" }); return null; }
+  if (!requireStorage(res)) return null;
+  try {
+    const record = await readSnapshot(apiKey);
+    if (!record) { res.status(404).json({ message: "Sync this POS key to Owner Cloud before linking the café" }); return null; }
+    return record;
+  } catch (error) {
+    logStorageError("account snapshot verification failed", error);
+    res.status(500).json({ message: storageErrorMessage(error, "read") });
+    return null;
+  }
+}
+
 app.get("/api/health", (_req, res) => res.json({
   ok: true,
   service: "airavoto-owner-dashboard",
   storage: storageMode,
   storageReady: storageMode !== "unconfigured",
+  accountsReady: Boolean(accountStore && sessionSecret.length >= 32),
+  databaseConfigured: Boolean(process.env.DATABASE_URL?.trim()),
+  sessionSecretConfigured: sessionSecret.length >= 32,
   now: new Date().toISOString(),
 }));
+
+app.post("/api/auth/register", async (req, res) => {
+  if (!requireAccountServices(res)) return;
+  const email = safeEmail(req.body?.email);
+  const password = req.body?.password;
+  const apiKey = safeString(req.body?.apiKey).trim();
+  if (!validEmail(email) || !validPassword(password) || apiKey.length < 24) {
+    return res.status(400).json({ message: "Provide a valid email, a password of at least 12 characters, and the POS API key for a synced café" });
+  }
+  const record = await verifySnapshotKey(apiKey, res);
+  if (!record) return;
+  const passwordHash = await makePasswordHash(password);
+  const accountId = crypto.randomUUID();
+  try {
+    await accountStore.createAccount({ id: accountId, email, passwordHash });
+    await accountStore.claimStore(accountId, { id: crypto.randomUUID(), keyHash: hashKey(apiKey), cafeName: boundedText(req.body?.cafeName, 120) || boundedText(record.snapshot?.cafe?.name, 120) || "Airavoto Gaming" });
+    await issueSession(res, accountId);
+    res.status(201).json({ ok: true, email });
+  } catch (error) {
+    await accountStore.deleteAccount(accountId).catch(() => {});
+    if (error?.code === "EMAIL_TAKEN") return res.status(409).json({ message: "An owner account already exists for this email" });
+    if (claimError(res, error)) return;
+    console.error("owner account registration failed", { name: error?.name || "Error", code: error?.code || "" });
+    res.status(500).json({ message: "Could not create owner account" });
+  }
+});
+
+app.post("/api/auth/login", async (req, res) => {
+  if (!requireAccountServices(res)) return;
+  const email = safeEmail(req.body?.email);
+  const password = req.body?.password;
+  if (!validEmail(email) || typeof password !== "string" || password.length > 128) return res.status(401).json({ message: "Email or password is incorrect" });
+  const account = await accountStore.getAccountByEmail(email);
+  if (!account || !await verifyPassword(password, account.passwordHash)) return res.status(401).json({ message: "Email or password is incorrect" });
+  await issueSession(res, account.id);
+  res.json({ ok: true, email: account.email });
+});
+
+app.post("/api/auth/recover", async (req, res) => {
+  if (!requireAccountServices(res)) return;
+  const email = safeEmail(req.body?.email);
+  const apiKey = safeString(req.body?.apiKey).trim();
+  const password = req.body?.password;
+  if (!validEmail(email) || apiKey.length < 24 || !validPassword(password)) return res.status(400).json({ message: "Provide your account email, a linked POS key, and a new password of at least 12 characters" });
+  const account = await accountStore.getAccountByEmail(email);
+  if (!account || !await accountStore.getClaimForAccount(account.id, hashKey(apiKey))) return res.status(400).json({ message: "Recovery could not be verified. Check the account email and a POS key already linked to that account." });
+  await accountStore.updatePasswordAndRevoke(account.id, await makePasswordHash(password));
+  await issueSession(res, account.id);
+  res.json({ ok: true, email: account.email });
+});
+
+app.post("/api/auth/logout", async (req, res) => {
+  if (!requireAccountServices(res)) return;
+  const parts = readCookie(req, SESSION_COOKIE).split(".");
+  if (parts.length === 3) await accountStore.deleteSession(parts[0]);
+  clearSessionCookie(res);
+  res.status(204).end();
+});
+
+app.get("/api/auth/me", async (req, res) => {
+  const account = await requireAccount(req, res);
+  if (!account) return;
+  res.json({ email: account.email });
+});
+
+app.get("/api/account/stores", async (req, res) => {
+  const account = await requireAccount(req, res);
+  if (!account) return;
+  if (!requireStorage(res)) return;
+  try {
+    const claims = await accountStore.listStores(account.id);
+    const stores = await Promise.all(claims.map(async (claim) => {
+      const record = await readSnapshotByHash(claim.keyHash);
+      return { id: claim.id, cafeName: claim.cafeName, snapshot: record?.snapshot || null, updatedAt: record?.updatedAt || null };
+    }));
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ stores });
+  } catch (error) {
+    logStorageError("owner stores read failed", error);
+    res.status(500).json({ message: storageErrorMessage(error, "read") });
+  }
+});
+
+app.post("/api/account/stores", async (req, res) => {
+  const account = await requireAccount(req, res);
+  if (!account) return;
+  const apiKey = safeString(req.body?.apiKey).trim();
+  const record = await verifySnapshotKey(apiKey, res);
+  if (!record) return;
+  const keyHash = hashKey(apiKey);
+  const existing = await accountStore.getClaimForAccount(account.id, keyHash);
+  if (existing) return res.json({ ok: true, id: existing.id, cafeName: existing.cafeName });
+  try {
+    const claim = await accountStore.claimStore(account.id, { id: crypto.randomUUID(), keyHash, cafeName: boundedText(req.body?.cafeName, 120) || boundedText(record.snapshot?.cafe?.name, 120) || "Airavoto Gaming" });
+    res.status(201).json({ ok: true, id: claim.id, cafeName: claim.cafeName });
+  } catch (error) {
+    if (claimError(res, error)) return;
+    console.error("owner store claim failed", { name: error?.name || "Error", code: error?.code || "" });
+    res.status(500).json({ message: "Could not link this POS store" });
+  }
+});
+
+app.delete("/api/account/stores/:id", async (req, res) => {
+  const account = await requireAccount(req, res);
+  if (!account) return;
+  const removed = await accountStore.removeStore(account.id, boundedText(req.params.id, 80));
+  res.status(removed ? 204 : 404).end();
+});
+
+app.delete("/api/account", async (req, res) => {
+  const account = await requireAccount(req, res);
+  if (!account) return;
+  await accountStore.deleteAccount(account.id);
+  clearSessionCookie(res);
+  res.status(204).end();
+});
+
+app.get("/api/owner-key/status", async (req, res) => {
+  const apiKey = getApiKey(req);
+  if (apiKey.length < 24) return res.status(401).json({ message: "A valid Airavoto cloud API key is required" });
+  if (!requireAccountServices(res)) return;
+  try {
+    const claim = await accountStore.getClaimByHash(hashKey(apiKey));
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ locked: Boolean(claim) });
+  } catch (error) {
+    console.error("owner key lock status failed", { name: error?.name || "Error", code: error?.code || "" });
+    res.status(503).json({ message: "Could not verify owner account lock; key regeneration must remain blocked" });
+  }
+});
 
 app.post("/api/sync", async (req, res) => {
   const apiKey = getApiKey(req);
@@ -186,4 +422,4 @@ app.get("/api/dashboard", async (req, res) => {
 app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 
 await ensureStore();
-app.listen(port, "0.0.0.0", () => console.log(`Airavoto Owner Dashboard listening on ${port}; storage=${storageMode}`));
+app.listen(port, "0.0.0.0", () => console.log(`Airavoto Owner Dashboard listening on ${port}; storage=${storageMode}; accounts=${Boolean(accountStore && sessionSecret.length >= 32)}`));
