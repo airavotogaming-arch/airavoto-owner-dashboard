@@ -28,7 +28,23 @@
   }
   function combineStoreHistories(records) {
     if (!Array.isArray(records) || !records.length) return [];
-    return combineSeries(records.map(record => parseSeries(record?.snapshot?.totals?.dailyRevenue)));
+    const source = records.map(record => record?.snapshot?.totals?.dailyRevenue);
+    if (source.some(history => !Array.isArray(history))) return [];
+    const series = source.map(parseSeries);
+    const byDate = new Map();
+    for (const rows of series) {
+      for (const row of rows) {
+        const total = byDate.get(row.date) || {revenue:0, gaming:0, food:0, gamingKnown:true, foodKnown:true};
+        total.revenue += row.revenue;
+        if (row.gaming === null) total.gamingKnown = false;
+        else total.gaming += row.gaming;
+        if (row.food === null) total.foodKnown = false;
+        else total.food += row.food;
+        byDate.set(row.date, total);
+      }
+    }
+    return Array.from(byDate, ([date, total]) => ({date, revenue:total.revenue, gaming:total.gamingKnown ? total.gaming : null, food:total.foodKnown ? total.food : null}))
+      .sort((left, right) => left.date.localeCompare(right.date));
   }
   function periodBounds(period, today, historyStart = null, customStart = null, customEnd = null) {
     const end = dateValue(today);

@@ -27,7 +27,7 @@
     if (selectedStore !== 'all') return RevenueHistory.parseSeries(snapshot().totals?.dailyRevenue);
     const profiles = getStoreProfiles();
     if (!profiles.length || storeRecords.length !== profiles.length || profiles.some(profile => !storeRecords.some(item => item.storeKey === profile.key))) return [];
-    return RevenueHistory.combineSeries(storeRecords.map(item => RevenueHistory.parseSeries(item.snapshot?.totals?.dailyRevenue)));
+    return RevenueHistory.combineStoreHistories(storeRecords);
   }
   function revenueBreakdown(rows) {
     if (rows.length) {

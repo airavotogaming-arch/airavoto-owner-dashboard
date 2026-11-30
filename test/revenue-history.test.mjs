@@ -21,12 +21,16 @@ test('multi-store history includes only dates supplied by every store', () => {
   assert.equal(combineSeries([first,parseSeries([{date:'2026-11-01',revenue:40}])])[0].gaming, null);
 });
 
-test('multi-store snapshots retain their daily revenue history when aggregated', () => {
+test('All Stores chart sums each available date instead of requiring a date in every store', () => {
   const records = [
-    {snapshot:{totals:{dailyRevenue:[{date:'2026-11-01',revenue:100,gamingRevenue:80,foodRevenue:20}]}}},
-    {snapshot:{totals:{dailyRevenue:[{date:'2026-11-01',revenue:40,gamingRevenue:30,foodRevenue:10}]}}},
+    {snapshot:{totals:{dailyRevenue:[{date:'2026-11-01',revenue:100,gamingRevenue:80,foodRevenue:20},{date:'2026-11-02',revenue:50,gamingRevenue:50,foodRevenue:0}]}}},
+    {snapshot:{totals:{dailyRevenue:[{date:'2026-11-01',revenue:40,gamingRevenue:30,foodRevenue:10},{date:'2026-11-03',revenue:70,gamingRevenue:60,foodRevenue:10}]}}},
   ];
-  assert.deepEqual(combineStoreHistories(records), [{date:'2026-11-01',revenue:140,gaming:110,food:30}]);
+  assert.deepEqual(combineStoreHistories(records), [
+    {date:'2026-11-01',revenue:140,gaming:110,food:30},
+    {date:'2026-11-02',revenue:50,gaming:50,food:0},
+    {date:'2026-11-03',revenue:70,gaming:60,food:10},
+  ]);
   assert.deepEqual(combineStoreHistories([records[0],{snapshot:{totals:{}}}]), []);
 });
 
