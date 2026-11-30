@@ -133,3 +133,7 @@ body.auth-demo.auth-connect-page{background:#f7f5fa;color:#261d31}
 
 @media(max-width:760px){.auth-connect-shell{grid-template-columns:minmax(0,1fr)}.auth-connect-shell .connect-feature-list,.auth-connect-shell .connect-preview{display:none!important}.auth-connect-shell .connect-story{min-height:0;padding:22px 22px 18px}.auth-connect-shell .connect-story-copy{margin:25px 0 0}.auth-connect-shell .connect-story-copy h1{font-size:34px}.auth-connect-shell .showcase-foot{margin-top:18px;padding-top:0}}
 @media(max-width:480px){.auth-connect-shell .connect-story{padding:19px 18px 15px}.auth-connect-shell .connect-story-copy{margin:20px 0 0}.auth-connect-shell .connect-story-copy h1{font-size:31px;margin:9px 0}.auth-connect-shell .auth-main{padding:14px 13px 8px}}
+
+.owner-success-toast{position:fixed;z-index:10000;top:18px;right:18px;max-width:min(420px,calc(100vw - 36px));padding:14px 18px;border:1px solid #d5c0ea;border-radius:14px;background:linear-gradient(135deg,#7842ad,#572786);color:#fff;box-shadow:0 14px 38px rgba(49,24,73,.24);font:600 13px 'DM Sans',system-ui,sans-serif;line-height:1.5}
+.owner-success-toast[hidden]{display:none!important}
+@media(max-width:480px){.owner-success-toast{top:12px;left:12px;right:12px;max-width:none}}

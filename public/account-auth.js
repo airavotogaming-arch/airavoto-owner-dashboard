@@ -18,6 +18,20 @@
     $("auth-view").hidden = true;
     $("connect-view").hidden = false;
   };
+  const showSuccessToast = (message) => {
+    let toast = $("owner-success-toast");
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.id = "owner-success-toast";
+      toast.className = "owner-success-toast";
+      toast.setAttribute("role", "status");
+      toast.setAttribute("aria-live", "polite");
+      document.body.append(toast);
+    }
+    toast.textContent = message;
+    toast.hidden = false;
+    window.setTimeout(() => { toast.hidden = true; }, 8000);
+  };
   const setMode = (mode) => {
     authMode = mode;
     const registering = mode === "register";
@@ -41,16 +55,18 @@
     const email = $("account-email").value.trim();
     const password = $("account-password").value;
     const apiKey = $("api-key").value.trim();
+    const submittedMode = authMode;
     $("error").hidden = true;
     const button = $("connect-button");
-    const oldText = button.textContent;
+    const oldHtml = button.innerHTML;
     button.disabled = true;
-    button.textContent = authMode === "login" ? "Signing in…" : authMode === "recover" ? "Verifying café…" : "Creating account…";
+    button.textContent = submittedMode === "login" ? "Signing in…" : submittedMode === "recover" ? "Verifying café…" : "Creating account…";
     try {
-      const route = authMode === "login" ? "/api/auth/login" : authMode === "recover" ? "/api/auth/recover" : "/api/auth/register";
-      const payload = { email, password, ...(authMode !== "login" ? { apiKey } : {}), ...(authMode === "register" ? { cafeName: $("account-cafe-name").value.trim() } : {}) };
+      const route = submittedMode === "login" ? "/api/auth/login" : submittedMode === "recover" ? "/api/auth/recover" : "/api/auth/register";
+      const payload = { email, password, ...(submittedMode !== "login" ? { apiKey } : {}), ...(submittedMode === "register" ? { cafeName: $("account-cafe-name").value.trim() } : {}) };
       const { data } = await apiJson(route, { method: "POST", body: JSON.stringify(payload) });
       accountEmail = data.email || email.toLowerCase();
+      if (submittedMode === "register") showSuccessToast("Owner account created successfully. Your café is linked.");
       $("account-password").value = "";
       $("api-key").value = "";
       await loadAccountStores();
@@ -59,8 +75,7 @@
       $("error").hidden = false;
     } finally {
       button.disabled = false;
-      button.innerHTML = oldText;
-      setMode(authMode);
+      button.innerHTML = oldHtml;
     }
   };
   const populateAccountStoreSelector = () => {
