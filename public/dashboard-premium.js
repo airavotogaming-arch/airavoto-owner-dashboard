@@ -9,8 +9,10 @@
   };
   const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
   const card = (label, value, detail, symbol) => `<article class="metric overview-metric"><div class="metric-top"><span class="metric-label">${label}</span><span class="metric-icon">${symbol}</span></div><strong>${value}</strong><small>${detail}</small></article>`;
-  const periods = [['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['all', 'All history']];
+  const periods = [['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['all', 'All history'], ['custom', 'Custom']];
   let revenuePeriod = 'weekly';
+  let customRangeStart = null;
+  let customRangeEnd = null;
 
   function snapshotTotal(t, key) {
     const valid = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
@@ -39,7 +41,7 @@
     return `<div class="revenue-breakdown"><div class="breakdown-label">${breakdown.label}</div><div><span>Gaming revenue</span><strong>${show(breakdown.gaming)}</strong></div><div><span>Food revenue</span><strong>${show(breakdown.food)}</strong></div></div>`;
   }
   function chartHtml(rows, period, today) {
-    const bounds = RevenueHistory.periodBounds(period, today, rows[0]?.date);
+    const bounds = RevenueHistory.periodBounds(period, today, rows[0]?.date, customRangeStart, customRangeEnd);
     const first = Date.parse(`${bounds.start}T00:00:00Z`), last = Date.parse(`${bounds.end}T00:00:00Z`);
     const max = Math.max(...rows.map(row => row.revenue), 0), scale = max || 1;
     const points = rows.map(row => ({...row, x:first === last ? 50 : (Date.parse(`${row.date}T00:00:00Z`) - first) / (last - first) * 100, y:90 - row.revenue / scale * 80}));
@@ -57,13 +59,16 @@
     return `<div class="daily-chart" role="group" aria-label="Daily revenue from ${formatDate(bounds.start)} to ${formatDate(bounds.end)}${rows.length ? `, ${rows.length} recorded days` : ', no daily data yet'}"><div class="chart-values" aria-hidden="true"><span>${money(max)}</span><span>${money(max/2)}</span><span>${money(0)}</span></div><div class="chart-body"><div class="chart-canvas"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="revenue-area-gradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a783d8" stop-opacity=".3"/><stop offset="100%" stop-color="#a783d8" stop-opacity="0"/></linearGradient></defs><g class="daily-grid"><line x1="0" y1="10" x2="100" y2="10"/><line x1="0" y1="50" x2="100" y2="50"/><line x1="0" y1="90" x2="100" y2="90"/></g>${paths}</svg>${points.map(point => `<button type="button" class="daily-point" style="left:${point.x}%;top:${point.y}%" data-x="${point.x}" data-y="${point.y}" data-date="${point.date}" data-value="${point.revenue}" aria-label="${formatDate(point.date)}: ${money(point.revenue)}"><span></span></button>`).join('')}<div class="chart-tooltip" hidden><span></span><strong></strong></div>${empty}</div><div class="chart-dates">${ticks}</div></div></div><p class="chart-caption">${rows.length} recorded ${rows.length === 1 ? 'day' : 'days'} in the selected range · Missing days are not treated as zero</p>`;
   }
   function revenueContent(t) {
-    const rows = RevenueHistory.filterPeriod(dailyRevenue(), revenuePeriod, todayKey());
+    const today = todayKey();
+    const rows = RevenueHistory.filterPeriod(dailyRevenue(), revenuePeriod, today, customRangeStart, customRangeEnd);
     const month = revenuePeriod === 'monthly' ? snapshotTotal(t, 'monthRevenue') : null;
     const sum = rows.reduce((total,row) => total + row.revenue, 0);
     const total = month !== null ? month : rows.length && Number.isFinite(sum) ? sum : null;
-    const label = month !== null ? 'Month to date' : rows.length ? `Revenue · ${rows.length} recorded ${rows.length === 1 ? 'day' : 'days'}` : 'Revenue';
-    const chart = chartHtml(rows, revenuePeriod, todayKey());
-    return `<div class="revenue-summary"><div><span>${label}</span><strong>${total === null ? '—' : money(total)}</strong></div><span class="revenue-context">${month !== null ? 'Latest POS total' : rows.length ? 'Available daily data' : 'No daily data'}</span></div>${chart}${breakdownHtml(revenueBreakdown(rows))}`;
+    const label = revenuePeriod === 'custom' ? `Custom · ${formatDate(customRangeStart)} – ${formatDate(customRangeEnd)}` : month !== null ? 'Month to date' : rows.length ? `Revenue · ${rows.length} recorded ${rows.length === 1 ? 'day' : 'days'}` : 'Revenue';
+    const chart = chartHtml(rows, revenuePeriod, today);
+    const picker = revenuePeriod === 'custom' ? `<form class="custom-date-range" id="custom-revenue-range" novalidate><label for="custom-revenue-start">From date<input id="custom-revenue-start" name="start" type="date" value="${customRangeStart}" max="${today}" required></label><label for="custom-revenue-end">To date<input id="custom-revenue-end" name="end" type="date" value="${customRangeEnd}" max="${today}" required></label><button type="submit">Apply range</button><p class="custom-range-error" role="status" aria-live="polite"></p></form>` : '';
+    const context = revenuePeriod === 'custom' ? rows.length ? 'Selected date range' : 'No daily data' : month !== null ? 'Latest POS total' : rows.length ? 'Available daily data' : 'No daily data';
+    return `${picker}<div class="revenue-summary"><div><span>${label}</span><strong>${total === null ? '—' : money(total)}</strong></div><span class="revenue-context">${context}</span></div>${chart}${breakdownHtml(revenueBreakdown(rows))}`;
   }
 
   const pageContent = document.getElementById('page-content');
@@ -71,7 +76,26 @@
     const button = event.target.closest('[data-revenue-period]');
     if (!button || !periods.some(([id]) => id === button.dataset.revenuePeriod)) return;
     revenuePeriod = button.dataset.revenuePeriod;
+    if (revenuePeriod === 'custom' && !customRangeStart) {
+      customRangeEnd = todayKey();
+      const start = new Date(`${customRangeEnd}T00:00:00Z`);
+      start.setUTCDate(start.getUTCDate() - 6);
+      customRangeStart = start.toISOString().slice(0,10);
+    }
     button.parentElement.querySelectorAll('[data-revenue-period]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    document.getElementById('revenue-content').innerHTML = revenueContent(snapshot().totals || {});
+  });
+  pageContent.addEventListener('submit', event => {
+    const form = event.target.closest('#custom-revenue-range');
+    if (!form) return;
+    event.preventDefault();
+    const start = form.querySelector('[name="start"]').value, end = form.querySelector('[name="end"]').value;
+    if (!RevenueHistory.periodBounds('custom', todayKey(), null, start, end)) {
+      form.querySelector('.custom-range-error').textContent = 'Choose a valid date range that ends today or earlier.';
+      return;
+    }
+    customRangeStart = start;
+    customRangeEnd = end;
     document.getElementById('revenue-content').innerHTML = revenueContent(snapshot().totals || {});
   });
   function showPoint(canvas, point) {

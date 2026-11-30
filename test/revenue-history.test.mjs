@@ -37,3 +37,12 @@ test('chart period boundaries include date-to-date weekly and month-to-date mont
   assert.deepEqual(periodBounds('all','2026-11-30'), {start:'2026-11-24',end:'2026-11-30'});
   assert.equal(periodBounds('unsupported','2026-11-30'), null);
 });
+
+test('custom date ranges filter inclusively and reject invalid, reversed, and future dates', () => {
+  const rows = parseSeries(['2026-10-31','2026-11-01','2026-11-23','2026-11-29','2026-11-30'].map(date=>({date,revenue:1})));
+  assert.deepEqual(filterPeriod(rows,'custom','2026-11-30','2026-11-01','2026-11-29').map(row=>row.date), ['2026-11-01','2026-11-23','2026-11-29']);
+  assert.deepEqual(periodBounds('custom','2026-11-30',null,'2026-11-01','2026-11-29'), {start:'2026-11-01',end:'2026-11-29'});
+  assert.equal(periodBounds('custom','2026-11-30',null,'2026-11-29','2026-11-01'), null);
+  assert.equal(periodBounds('custom','2026-11-30',null,'2026-02-30','2026-03-01'), null);
+  assert.equal(periodBounds('custom','2026-11-30',null,'2026-11-01','2026-12-01'), null);
+});

@@ -26,9 +26,15 @@
       return {date:row.date, revenue:sum('revenue'), gaming:sum('gaming'), food:sum('food')};
     }).filter(row => Number.isFinite(row.revenue));
   }
-  function periodBounds(period, today, historyStart = null) {
+  function periodBounds(period, today, historyStart = null, customStart = null, customEnd = null) {
     const end = dateValue(today);
-    if (!end || !['daily','weekly','monthly','all'].includes(period)) return null;
+    if (!end) return null;
+    if (period === 'custom') {
+      const from = dateValue(customStart), to = dateValue(customEnd);
+      if (!from || !to || from > to || to > end) return null;
+      return {start: customStart, end: customEnd};
+    }
+    if (!['daily','weekly','monthly','all'].includes(period)) return null;
     let start;
     if (period === 'daily') start = new Date(end);
     else if (period === 'weekly') { start = new Date(end); start.setUTCDate(start.getUTCDate() - 6); }
@@ -36,12 +42,12 @@
     else start = dateValue(historyStart) || new Date(end.getTime() - 6 * 86400000);
     return {start: start.toISOString().slice(0,10), end: today};
   }
-  function filterPeriod(rows, period, today) {
-    const bounds = periodBounds(period, today);
+  function filterPeriod(rows, period, today, customStart = null, customEnd = null) {
+    const bounds = periodBounds(period, today, null, customStart, customEnd);
     if (!bounds) return [];
     if (period === 'all') return rows.filter(row => row.date <= today);
-    const {start: from} = bounds;
-    return rows.filter(row => row.date >= from && row.date <= today);
+    const {start: from, end: through} = bounds;
+    return rows.filter(row => row.date >= from && row.date <= through);
   }
   globalThis.RevenueHistory = { parseSeries, combineSeries, filterPeriod, periodBounds };
 })();
