@@ -1,12 +1,28 @@
-/* Switch from the POS connection page to the live dashboard after a successful connection. */
+/* Two-step owner access: welcome, then POS API-key connection. */
 (() => {
-  const authView = document.getElementById('auth-view');
+  const loginView = document.getElementById('auth-view');
+  const connectView = document.getElementById('connect-view');
   const appView = document.getElementById('app-view');
-  if (!authView || !appView) return;
+  const continueButton = document.getElementById('show-connect');
+  const backButton = document.getElementById('back-to-auth');
+  if (!loginView || !connectView || !appView || !continueButton || !backButton) return;
+
+  continueButton.addEventListener('click', () => {
+    loginView.hidden = true;
+    connectView.hidden = false;
+    document.getElementById('api-key').focus();
+  });
+
+  backButton.addEventListener('click', () => {
+    connectView.hidden = true;
+    loginView.hidden = false;
+    continueButton.focus();
+  });
 
   function showDashboard() {
     if (appView.hidden) return;
-    authView.hidden = true;
+    loginView.hidden = true;
+    connectView.hidden = true;
     document.body.classList.remove('auth-demo', 'auth-connect-page');
     document.body.classList.add('dashboard-premium');
   }

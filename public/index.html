@@ -20,36 +20,56 @@
 </head>
 <body class="auth-demo auth-connect-page">
   <div class="scanlines"></div>
-  <main id="auth-view" class="auth-shell auth-connect-shell" aria-label="Connect to Airavoto Owner Cloud">
+  <main id="auth-view" class="auth-shell auth-connect-shell auth-login-screen" aria-label="Owner dashboard login">
     <section class="auth-showcase connect-story" aria-label="Owner dashboard overview">
       <div class="auth-brand"><div class="brand-mark" aria-hidden="true">A</div><div><span class="eyebrow">AIRAVOTO / CLOUD</span><b>OWNER CLOUD</b></div></div>
-      <div class="connect-story-copy"><span class="showcase-kicker">YOUR BUSINESS, CLEARLY CONNECTED</span><h1>Everything important.<br><em>In one clear view.</em></h1><p>Connect your POS to see daily revenue, gaming activity, and cafe operations together in your private owner dashboard.</p></div>
+      <div class="connect-story-copy"><span class="showcase-kicker">YOUR BUSINESS, CLEARLY CONNECTED</span><h1>Your business.<br><em>In clear view.</em></h1><p>One private workspace for daily revenue, gaming sessions, and cafe operations—connected to your Airavoto POS.</p></div>
       <div class="connect-feature-list" aria-label="Dashboard features">
         <div class="connect-feature"><span class="feature-icon" aria-hidden="true">↗</span><div><b>Daily revenue</b><small>Follow income day by day</small></div></div>
         <div class="connect-feature"><span class="feature-icon" aria-hidden="true">◉</span><div><b>Gaming activity</b><small>See sessions and floor status</small></div></div>
         <div class="connect-feature"><span class="feature-icon" aria-hidden="true">▤</span><div><b>One owner view</b><small>POS metrics in one workspace</small></div></div>
       </div>
       <div class="connect-preview" aria-label="Illustration of a daily revenue line chart">
-        <div class="connect-preview-head"><div><span>REVENUE</span><b>Daily income trend</b></div><small>ILLUSTRATION</small></div>
-        <div class="connect-preview-chart"><svg viewBox="0 0 560 138" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="connect-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#b7a4cf" stop-opacity=".26"/><stop offset="100%" stop-color="#b7a4cf" stop-opacity="0"/></linearGradient></defs><path class="connect-chart-area" d="M0 105 C38 94 48 88 82 94 S124 103 160 75 S220 65 242 78 S292 92 320 52 S371 58 400 44 S462 61 485 30 S528 42 560 18 V138 H0 Z"/><path class="connect-chart-line" d="M0 105 C38 94 48 88 82 94 S124 103 160 75 S220 65 242 78 S292 92 320 52 S371 58 400 44 S462 61 485 30 S528 42 560 18"/><circle cx="560" cy="18" r="4"/></svg></div>
+        <div class="connect-preview-head"><div><span>REVENUE</span><b>Daily income trend</b></div><small>PREVIEW</small></div>
+        <div class="connect-preview-chart"><svg viewBox="0 0 560 138" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="connect-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#b7a4cf" stop-opacity=".26"/><stop offset="100%" stop-color="#b7a4cf" stop-opacity="0"/></linearGradient></defs><path class="connect-chart-area" fill="url(#connect-area-login)" d="M0 105 C38 94 48 88 82 94 S124 103 160 75 S220 65 242 78 S292 92 320 52 S371 58 400 44 S462 61 485 30 S528 42 560 18 V138 H0 Z"/><path class="connect-chart-line" d="M0 105 C38 94 48 88 82 94 S124 103 160 75 S220 65 242 78 S292 92 320 52 S371 58 400 44 S462 61 485 30 S528 42 560 18"/><circle cx="560" cy="18" r="4"/></svg></div>
         <div class="connect-preview-days"><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span></div>
       </div>
       <div class="showcase-foot"><span>POS · SALES · OPERATIONS</span><span>PRIVATE OWNER CONSOLE</span></div>
     </section>
-    <section class="auth-main auth-connect-main" aria-labelledby="connect-title">
-      <div class="auth-topline"><span class="connect-access-pill"><i aria-hidden="true"></i> PRIVATE OWNER ACCESS</span><span class="auth-top-note">POS ↔ DASHBOARD</span></div>
-      <div class="auth-card connect-card">
-        <div class="auth-card-head"><span class="eyebrow purple">SECURE POS CONNECTION</span><h2 id="connect-title">Connect your POS</h2><p>Use the private API key from your Airavoto POS to open your owner dashboard.</p></div>
-        <div class="connect-key-field"><label for="api-key">POS API KEY</label><div class="auth-input-wrap"><span aria-hidden="true">⌘</span><input id="api-key" type="password" placeholder="airavoto_••••••••••••" autocomplete="off" aria-describedby="key-help" /></div><small id="key-help">In POS, open Settings → Owner Cloud Connection and copy the key.</small></div>
-        <button type="button" id="connect-button" class="auth-submit connect-submit">Connect to dashboard <span aria-hidden="true">→</span></button>
-        <p id="error" class="connect-error" role="alert" hidden></p>
-        <div class="connect-steps"><span class="connect-steps-title">READY IN THREE STEPS</span><ol><li>Open <b>Owner Cloud Connection</b> in POS settings.</li><li>Copy your private API key.</li><li>Paste it above and connect.</li></ol></div>
-        <div class="connect-security"><span class="security-check" aria-hidden="true">✓</span><p>Your key is used to verify the POS connection and is kept in this browser session.</p></div>
+    <section class="auth-main" aria-labelledby="login-title">
+      <div class="auth-topline"><span class="connect-access-pill"><i aria-hidden="true"></i> PRIVATE OWNER ACCESS</span><span class="auth-top-note">STEP 1 OF 2</span></div>
+      <div class="auth-card">
+        <div class="auth-card-head"><span class="eyebrow purple">OWNER LOGIN</span><h2 id="login-title">Welcome to your dashboard</h2><p>Sign in securely through the POS connection linked to your business.</p></div>
+        <div class="login-note">Your POS API key is your secure sign-in. No separate username or password is needed.</div>
+        <button type="button" id="show-connect" class="connect-submit login-next">Continue to POS connection <span aria-hidden="true">→</span></button>
+        <p class="login-help">You’ll find your key in POS → Settings → Owner Cloud Connection.</p>
       </div>
       <footer class="connect-footer"><span>© AIRAVOTO GAMING</span><span>OWNER CLOUD</span></footer>
     </section>
   </main>
-  <div id="app-view" class="app-shell" hidden>
+  <main id="connect-view" class="auth-shell auth-connect-shell auth-pos-screen" aria-label="Connect your POS" hidden>
+    <section class="auth-showcase connect-story" aria-label="Secure POS connection">
+      <div class="auth-brand"><div class="brand-mark" aria-hidden="true">A</div><div><span class="eyebrow">AIRAVOTO / CLOUD</span><b>OWNER CLOUD</b></div></div>
+      <div class="connect-story-copy"><span class="showcase-kicker">SECURE POS CONNECTION</span><h1>Connect once.<br><em>See the full picture.</em></h1><p>Link the POS API key for this store to load its latest synced owner data.</p></div>
+      <div class="connect-feature-list" aria-label="Connection steps">
+        <div class="connect-feature"><span class="feature-icon" aria-hidden="true">1</span><div><b>Open POS settings</b><small>Choose Owner Cloud Connection</small></div></div>
+        <div class="connect-feature"><span class="feature-icon" aria-hidden="true">2</span><div><b>Copy your key</b><small>Use the private store API key</small></div></div>
+        <div class="connect-feature"><span class="feature-icon" aria-hidden="true">3</span><div><b>Connect securely</b><small>View your owner dashboard</small></div></div>
+      </div>
+      <div class="showcase-foot"><span>PRIVATE POS LINK</span><span>HTTPS CONNECTION</span></div>
+    </section>
+    <section class="auth-main auth-connect-main" aria-labelledby="connect-title">
+      <div class="auth-topline"><button type="button" id="back-to-auth" class="back-to-auth">← Back to owner login</button><span class="auth-top-note">STEP 2 OF 2</span></div>
+      <div class="auth-card connect-card">
+        <div class="auth-card-head"><span class="eyebrow purple">SECURE POS CONNECTION</span><h2 id="connect-title">Connect your POS</h2><p>Enter the private API key from your Airavoto POS to open this store’s owner dashboard.</p></div>
+        <div class="connect-key-field"><label for="api-key">POS API KEY</label><div class="auth-input-wrap"><span aria-hidden="true">⌘</span><input id="api-key" type="password" placeholder="airavoto_••••••••••••" autocomplete="off" aria-describedby="key-help" /></div><small id="key-help">In POS, open Settings → Owner Cloud Connection and copy the key.</small></div>
+        <button type="button" id="connect-button" class="connect-submit">Connect to dashboard <span aria-hidden="true">→</span></button>
+        <p id="error" class="connect-error" role="alert" hidden></p>
+        <div class="connect-security"><span class="security-check" aria-hidden="true">✓</span><p>Your key is used to verify the POS connection and is kept in this browser session.</p></div>
+      </div>
+      <footer class="connect-footer"><span>© AIRAVOTO GAMING</span><span>OWNER CLOUD</span></footer>
+    </section>
+  </main>  <div id="app-view" class="app-shell" hidden>
     <aside class="sidebar">
       <div class="side-brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><path fill="#9554f2" d="M21 4h9L9 42H0z"/><path fill="#7540cf" d="M30 4 48 42H37L25 16z"/><path fill="#9f5df4" d="M17 28h17l4 7H13z"/></svg></div><div><span class="eyebrow">AIRAVOTO</span><b>OWNER CLOUD</b></div></div>
       <div class="side-status"><span class="pulse"></span><span id="connection-label">POS CONNECTED</span></div>

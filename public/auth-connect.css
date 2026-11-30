@@ -1,2 +1,77 @@
-
+/* Owner sign-in and POS connection flow. Kept separate from dashboard styling. */
+body.auth-demo.auth-connect-page{min-width:320px;min-height:100vh;margin:0;padding:0!important;background:#f3f2f5;color:#25232a;overflow-x:hidden}
+body.auth-demo.auth-connect-page .scanlines{display:none}
+body.auth-demo.auth-connect-page #auth-view[hidden],body.auth-demo.auth-connect-page #connect-view[hidden],body.auth-demo.auth-connect-page #app-view[hidden]{display:none!important}
+.auth-connect-shell{width:100%;max-width:1460px;min-height:100vh;height:auto;max-height:none;margin:0 auto;padding:24px;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(410px,.92fr);gap:22px;align-items:stretch}
+.auth-connect-shell .connect-story{position:relative;min-width:0;min-height:calc(100vh - 48px);padding:30px 34px 23px;border:1px solid #302d35;border-radius:18px;background:radial-gradient(ellipse at 76% 57%,rgba(155,132,180,.16),transparent 42%),linear-gradient(145deg,#211f25 0%,#26232b 62%,#302838 100%);box-shadow:0 12px 34px rgba(31,27,36,.12);color:#f5f3f7;overflow:hidden}
+.auth-connect-shell .connect-story:before,.auth-connect-shell .connect-story:after{content:"";position:absolute;pointer-events:none;border:1px solid rgba(255,255,255,.045);border-radius:50%;width:510px;height:510px;right:-290px;top:-245px}
+.auth-connect-shell .connect-story:after{width:390px;height:390px;right:-225px;top:-185px;border-color:rgba(198,180,218,.09)}
+.auth-connect-shell .auth-brand{position:relative;z-index:1;display:flex;align-items:center;gap:11px}
+.auth-connect-shell .auth-brand .brand-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:10px;background:linear-gradient(140deg,#9c88b2,#6f5d83);box-shadow:none;color:#fff;font-size:18px;font-weight:700}
+.auth-connect-shell .auth-brand .eyebrow{color:#aaa4b0;font-size:8px;letter-spacing:.16em}
+.auth-connect-shell .auth-brand b{display:block;margin-top:3px;color:#f7f5f9;font-size:10px;letter-spacing:.12em}
+.auth-connect-shell .connect-story-copy{position:relative;z-index:1;max-width:540px;margin:74px 0 25px}
+.auth-connect-shell .showcase-kicker{color:#c5b6d6;font:500 8px 'DM Mono',monospace;letter-spacing:.15em}
+.auth-connect-shell .connect-story-copy h1{margin:13px 0 12px;color:#fbf9fc;font-size:clamp(38px,4.1vw,57px);line-height:1.03;letter-spacing:-.06em}
+.auth-connect-shell .connect-story-copy h1 em{color:#cbb9dd;font-style:normal}
+.auth-connect-shell .connect-story-copy p{max-width:420px;margin:0;color:#c0bbc5;font-size:13px;line-height:1.7}
+.auth-connect-shell .connect-feature-list{position:relative;z-index:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;max-width:700px}
+.auth-connect-shell .connect-feature{min-width:0;display:flex;align-items:center;gap:9px;padding:11px 10px;border:1px solid rgba(255,255,255,.09);border-radius:9px;background:rgba(255,255,255,.035)}
+.auth-connect-shell .feature-icon{width:27px;height:27px;flex:none;display:grid;place-items:center;border-radius:7px;background:rgba(192,173,214,.13);color:#d1c1e0;font-size:13px}
+.auth-connect-shell .connect-feature b,.auth-connect-shell .connect-feature small{display:block}
+.auth-connect-shell .connect-feature b{color:#f4f1f6;font-size:9px;font-weight:600}
+.auth-connect-shell .connect-feature small{margin-top:3px;color:#aaa4b0;font-size:8px;line-height:1.35}
+.auth-connect-shell .connect-preview{position:relative;z-index:1;max-width:700px;margin-top:23px;padding:14px 16px 11px;border:1px solid rgba(255,255,255,.12);border-radius:11px;background:rgba(19,18,22,.28)}
+.auth-connect-shell .connect-preview-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.auth-connect-shell .connect-preview-head span,.auth-connect-shell .connect-preview-head small{display:block;color:#aaa4b0;font:7px 'DM Mono',monospace;letter-spacing:.12em}
+.auth-connect-shell .connect-preview-head b{display:block;margin-top:4px;color:#f4f1f6;font-size:10px;font-weight:600}
+.auth-connect-shell .connect-preview-head small{padding:5px 6px;border:1px solid rgba(255,255,255,.11);border-radius:4px;color:#b5a9c1;font-size:6px}
+.auth-connect-shell .connect-preview-chart{height:82px;margin-top:5px;background:repeating-linear-gradient(to bottom,transparent 0,transparent 26px,rgba(255,255,255,.055) 27px)}
+.auth-connect-shell .connect-preview-chart svg{display:block;width:100%;height:100%;overflow:visible}
+.auth-connect-shell .connect-chart-area{fill:url(#connect-area)}
+.auth-connect-shell .connect-chart-line{fill:none;stroke:#c4b3d5;stroke-width:2;vector-effect:non-scaling-stroke}
+.auth-connect-shell .connect-preview-chart circle{fill:#d6c8e2;stroke:#302839;stroke-width:3;vector-effect:non-scaling-stroke}
+.auth-connect-shell .connect-preview-days{display:grid;grid-template-columns:repeat(7,1fr);padding-top:6px;color:#918a98;font:6px 'DM Mono',monospace;text-align:center;letter-spacing:.06em}
+.auth-connect-shell .showcase-foot{position:relative;z-index:1;display:flex;justify-content:space-between;margin-top:auto;padding-top:19px;color:#938c99;font:7px 'DM Mono',monospace;letter-spacing:.12em}
+.auth-connect-shell .auth-main{display:flex;flex-direction:column;justify-content:center;max-width:560px;width:100%;margin:0 auto;padding:22px 26px}
+.auth-connect-shell .auth-topline{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 2px 13px}
+.auth-connect-shell .connect-access-pill{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #e3dfe7;border-radius:30px;background:#fff;color:#71667d;font:500 7px 'DM Mono',monospace;letter-spacing:.1em}
+.auth-connect-shell .connect-access-pill i{width:6px;height:6px;border-radius:50%;background:#65a886;box-shadow:0 0 0 3px rgba(101,168,134,.12)}
+.auth-connect-shell .auth-top-note{color:#918b96;font:7px 'DM Mono',monospace;letter-spacing:.08em}
+.auth-connect-shell .auth-card{padding:30px 31px 23px;border:1px solid #e7e4e9;border-radius:14px;background:#fff;box-shadow:0 12px 36px rgba(34,29,41,.06)}
+.auth-connect-shell .auth-card-head .eyebrow{color:#837493;font-size:8px;letter-spacing:.14em}
+.auth-connect-shell .auth-card-head h2{margin:9px 0 6px;color:#26232b;font-size:29px;font-weight:600;letter-spacing:-.055em}
+.auth-connect-shell .auth-card-head p{margin:0;color:#817b87;font-size:11px;line-height:1.6}
+.auth-connect-shell .login-note{margin-top:19px;padding:11px 12px;border:1px solid #eeebf0;border-radius:8px;background:#faf9fb;color:#77717d;font-size:9px;line-height:1.55}
+.auth-connect-shell .login-next{margin-top:20px}
+.auth-connect-shell .login-help{margin:13px 0 0;color:#918b96;font-size:8px;line-height:1.55}
+.auth-connect-shell .connect-key-field{display:grid;gap:8px;margin-top:25px}
+.auth-connect-shell .connect-key-field label{color:#6f6975;font:500 8px 'DM Mono',monospace;letter-spacing:.1em}
+.auth-connect-shell .connect-key-field .auth-input-wrap{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 12px;border:1px solid #e3e0e6;border-radius:8px;background:#fff}
+.auth-connect-shell .connect-key-field .auth-input-wrap:focus-within{border-color:#a99ab9;box-shadow:0 0 0 3px rgba(130,110,153,.09)}
+.auth-connect-shell .connect-key-field .auth-input-wrap>span{width:14px;color:#867690;font:12px 'DM Mono',monospace;text-align:center}
+.auth-connect-shell .connect-key-field input{width:100%;border:0;outline:0;background:transparent;color:#342f39;font:11px 'DM Mono',monospace}
+.auth-connect-shell .connect-key-field input::placeholder{color:#b2acb8}
+.auth-connect-shell .connect-key-field>small{color:#918b96;font-size:9px;line-height:1.5}
+.auth-connect-shell .connect-submit{width:100%;min-height:46px;display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding:0 15px;border:1px solid #29252f;border-radius:8px;background:#29252f;color:#fff;font:600 10px 'Space Grotesk',sans-serif;box-shadow:0 6px 15px rgba(34,29,41,.1);transition:background .16s,transform .16s}
+.auth-connect-shell .connect-submit:hover{background:#433b4c;transform:translateY(-1px)}
+.auth-connect-shell .connect-submit:focus-visible{outline:3px solid rgba(135,113,157,.28);outline-offset:2px}
+.auth-connect-shell .connect-submit span{font-size:17px}
 .auth-connect-shell .connect-submit:disabled{cursor:wait;opacity:.82;transform:none}
+.auth-connect-shell .connect-error{margin:12px 0 0;padding:9px 10px;border:1px solid #f0d8d5;border-radius:7px;background:#fff8f7;color:#a33d36;font-size:10px;line-height:1.45}
+.auth-connect-shell .connect-error[hidden]{display:none}
+.auth-connect-shell .connect-steps{margin-top:23px;padding-top:17px;border-top:1px solid #eeecf0}
+.auth-connect-shell .connect-steps-title{color:#918b96;font:500 7px 'DM Mono',monospace;letter-spacing:.13em}
+.auth-connect-shell .connect-steps ol{display:grid;gap:9px;margin:13px 0 0;padding:0;list-style:none;counter-reset:connect-step}
+.auth-connect-shell .connect-steps li{display:flex;align-items:flex-start;gap:9px;color:#7e7884;font-size:9px;line-height:1.45;counter-increment:connect-step}
+.auth-connect-shell .connect-steps li:before{content:counter(connect-step);width:17px;height:17px;flex:none;display:grid;place-items:center;border:1px solid #e7e2eb;border-radius:50%;color:#756581;font:8px 'DM Mono',monospace}
+.auth-connect-shell .connect-steps li b{color:#514a57;font-weight:600}
+.auth-connect-shell .connect-security{display:flex;align-items:center;gap:9px;margin-top:19px;padding:10px;border:1px solid #eeebf0;border-radius:8px;background:#faf9fb}
+.auth-connect-shell .security-check{width:18px;height:18px;flex:none;display:grid;place-items:center;border-radius:50%;background:#eaf3ed;color:#4d8b68;font-size:10px}
+.auth-connect-shell .connect-security p{margin:0;color:#837d88;font-size:8px;line-height:1.5}
+.auth-connect-shell .connect-footer{display:flex;justify-content:space-between;margin:12px 2px 0;color:#a29ca7;font:7px 'DM Mono',monospace;letter-spacing:.1em}
+.auth-connect-shell .back-to-auth{border:0;background:transparent;color:#756581;font:500 9px 'DM Mono',monospace;cursor:pointer;padding:0}
+.auth-connect-shell .back-to-auth:hover{color:#403748}
+@media(max-width:1000px){.auth-connect-shell{grid-template-columns:minmax(0,1fr) minmax(380px,.95fr);padding:16px;gap:14px}.auth-connect-shell .connect-story{min-height:calc(100vh - 32px);padding:26px 24px 20px}.auth-connect-shell .connect-story-copy{margin-top:60px}.auth-connect-shell .connect-feature-list{grid-template-columns:1fr}.auth-connect-shell .connect-feature{padding:8px 9px}.auth-connect-shell .connect-feature small{font-size:7px}.auth-connect-shell .connect-preview{margin-top:17px}.auth-connect-shell .auth-main{padding:14px}}
+@media(max-width:760px){.auth-connect-shell{max-width:600px;min-height:100vh;height:auto;grid-template-columns:1fr;padding:12px;gap:12px}.auth-connect-shell .connect-story{min-height:0;padding:22px 21px 17px;border-radius:14px}.auth-connect-shell .connect-story-copy{margin:35px 0 20px}.auth-connect-shell .connect-story-copy h1{font-size:38px}.auth-connect-shell .connect-story-copy p{font-size:11px}.auth-connect-shell .connect-feature-list{grid-template-columns:repeat(3,minmax(0,1fr))}.auth-connect-shell .connect-feature{display:block;padding:9px}.auth-connect-shell .feature-icon{margin-bottom:7px}.auth-connect-shell .connect-feature b{font-size:8px}.auth-connect-shell .connect-feature small{font-size:7px}.auth-connect-shell .connect-preview{margin-top:15px}.auth-connect-shell .connect-preview-chart{height:66px}.auth-connect-shell .showcase-foot{margin-top:17px;padding-top:0}.auth-connect-shell .auth-main{max-width:none;padding:4px 5px 10px}.auth-connect-shell .auth-card{padding:25px 23px 20px}}
+@media(max-width:480px){.auth-connect-shell{padding:0 0 15px;gap:0}.auth-connect-shell .connect-story{padding:17px 18px 14px;border-radius:0 0 14px 14px}.auth-connect-shell .auth-brand .brand-mark{width:33px;height:33px}.auth-connect-shell .connect-story-copy{margin:25px 0 16px}.auth-connect-shell .connect-story-copy h1{font-size:32px;margin:10px 0 8px}.auth-connect-shell .connect-story-copy p{max-width:350px;font-size:10px;line-height:1.55}.auth-connect-shell .connect-feature-list{gap:6px}.auth-connect-shell .connect-feature{padding:8px 7px;border-radius:7px}.auth-connect-shell .feature-icon{width:23px;height:23px;font-size:11px}.auth-connect-shell .connect-feature b{font-size:7px}.auth-connect-shell .connect-feature small{font-size:6px}.auth-connect-shell .connect-preview{margin-top:12px;padding:11px 12px 9px}.auth-connect-shell .connect-preview-chart{height:54px}.auth-connect-shell .showcase-foot{font-size:6px;letter-spacing:.07em}.auth-connect-shell .auth-main{padding:16px 14px 8px}.auth-connect-shell .auth-card{padding:22px 18px 18px;border-radius:12px}.auth-connect-shell .auth-card-head h2{font-size:26px}.auth-connect-shell .auth-card-head p{font-size:10px}.auth-connect-shell .connect-key-field{margin-top:20px}.auth-connect-shell .connect-footer{font-size:6px}}
