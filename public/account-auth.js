@@ -1,7 +1,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   let authMode = "login";
-  let accountEmail = "";
+  let accountUsername = "";
   const apiJson = async (url, options = {}) => {
     const response = await fetch(url, {
       credentials: "same-origin",
@@ -37,12 +37,11 @@
     const registering = mode === "register";
     const recovering = mode === "recover";
     $("api-key-field").hidden = mode === "login";
-    $("cafe-name-field").hidden = !registering;
     $("connect-title").textContent = registering ? "Create your owner account" : recovering ? "Recover your account" : "Sign in to your dashboard";
     $("auth-description").textContent = registering
-      ? "Link a synced POS café to claim its private owner dashboard."
+      ? "Choose a username and link a synced POS café to claim its private owner dashboard."
       : recovering
-        ? "Verify your email and the POS key already linked to your café to reset access."
+        ? "Verify your username and the POS key already linked to your café to reset access."
         : "Use your owner account to securely view the cafés linked to your POS.";
     $("password-label").textContent = recovering ? "NEW PASSWORD" : registering ? "CREATE PASSWORD" : "PASSWORD";
     $("account-password").setAttribute("autocomplete", registering || recovering ? "new-password" : "current-password");
@@ -52,7 +51,7 @@
     $("error").textContent = "";
   };
   const submitAuth = async () => {
-    const email = $("account-email").value.trim();
+    const username = $("account-username").value.trim();
     const password = $("account-password").value;
     const apiKey = $("api-key").value.trim();
     const submittedMode = authMode;
@@ -63,9 +62,9 @@
     button.textContent = submittedMode === "login" ? "Signing in…" : submittedMode === "recover" ? "Verifying café…" : "Creating account…";
     try {
       const route = submittedMode === "login" ? "/api/auth/login" : submittedMode === "recover" ? "/api/auth/recover" : "/api/auth/register";
-      const payload = { email, password, ...(submittedMode !== "login" ? { apiKey } : {}), ...(submittedMode === "register" ? { cafeName: $("account-cafe-name").value.trim() } : {}) };
+      const payload = { username, password, ...(submittedMode !== "login" ? { apiKey } : {}) };
       const { data } = await apiJson(route, { method: "POST", body: JSON.stringify(payload) });
-      accountEmail = data.email || email.toLowerCase();
+      accountUsername = data.username || username.toLowerCase();
       if (submittedMode === "register") showSuccessToast("Owner account created successfully. Your café is linked.");
       $("account-password").value = "";
       $("api-key").value = "";
@@ -88,7 +87,7 @@
   };
   const loadAccountStores = async () => {
     const { response, data } = await apiJson("/api/account/stores", { cache: "no-store" });
-    if (response.status === 401) { accountEmail = ""; showAuth(); return; }
+    if (response.status === 401) { accountUsername = ""; showAuth(); return; }
     storeRecords = (Array.isArray(data.stores) ? data.stores : []).filter((item) => item?.snapshot).map((item) => ({
       snapshot: item.snapshot,
       updatedAt: item.updatedAt,
@@ -104,7 +103,7 @@
       await loadAccountStores();
       $("connection-label").textContent = "POS CONNECTED";
     } catch (error) {
-      if (/sign in/i.test(error.message)) { accountEmail = ""; showAuth(); return; }
+      if (/sign in/i.test(error.message)) { accountUsername = ""; showAuth(); return; }
       $("connection-label").textContent = "SYNC ISSUE";
       if ($("error")) { $("error").textContent = error.message; $("error").hidden = false; }
     }
@@ -116,7 +115,7 @@
   const enhanceSettings = () => {
     const original = renderSettings;
     renderSettings = function () {
-      return `${original()}<article class="panel owner-account-panel"><div class="panel-head"><div><span class="eyebrow">OWNER ACCOUNT</span><h3>${escapeHtml(accountEmail)}</h3></div></div><p class="muted">Deleting this account releases every linked café's POS API-key regeneration lock.</p><button type="button" class="save-btn danger" id="delete-owner-account">Delete owner account</button></article>`;
+      return `${original()}<article class="panel owner-account-panel"><div class="panel-head"><div><span class="eyebrow">OWNER ACCOUNT</span><h3>${escapeHtml(accountUsername)}</h3></div></div><p class="muted">Deleting this account releases every linked café's POS API-key regeneration lock.</p><button type="button" class="save-btn danger" id="delete-owner-account">Delete owner account</button></article>`;
     };
     renderStoreManager = accountStoreManager;
     populateStoreSelector = populateAccountStoreSelector;
@@ -169,7 +168,7 @@
     }, true);
     document.addEventListener("keydown", (event) => {
       const target = event.target;
-      if (event.key === "Enter" && target instanceof HTMLElement && ["account-email", "account-password", "api-key"].includes(target.id)) {
+        if (event.key === "Enter" && target instanceof HTMLElement && ["account-username", "account-password", "api-key"].includes(target.id)) {
         stopEvent(event);
         submitAuth();
       }
@@ -177,11 +176,11 @@
     const selector = $("store-select");
     selector.addEventListener("change", async () => { selectedStore = selector.value; await refreshAccountStores(); });
     try {
-      const { data } = await apiJson("/api/auth/me", { cache: "no-store" });
-      accountEmail = data.email || "";
-      await loadAccountStores();
-    } catch {
-      accountEmail = "";
+        const { data } = await apiJson("/api/auth/me", { cache: "no-store" });
+        accountUsername = data.username || "";
+        await loadAccountStores();
+      } catch {
+        accountUsername = "";
       $("auth-view").hidden = false;
       $("connect-view").hidden = true;
       $("app-view").hidden = true;

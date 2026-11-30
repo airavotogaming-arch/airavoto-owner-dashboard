@@ -106,11 +106,11 @@ function ownerCookie(response) {
   assert.ok(cookie?.startsWith("airavoto_owner_session="), "response should set an owner session cookie");
   return cookie.split(";")[0];
 }
-async function register(baseUrl, { email = "owner@example.com", password = "Secure owner password 1", apiKey, cafeName } = {}) {
+async function register(baseUrl, { username = "ownername", password = "Secure owner password 1", apiKey } = {}) {
   const response = await fetch(`${baseUrl}/api/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password, apiKey, cafeName }),
+    body: JSON.stringify({ username, password, apiKey }),
   });
   return { response, cookie: response.ok ? ownerCookie(response) : "" };
 }
@@ -129,18 +129,21 @@ test("the B2 account registry is encrypted and survives a store restart", async 
   const options = { client, bucket, secret: testEnv.OWNER_SESSION_SECRET };
   const first = createB2AccountStore(options);
   await first.initialize();
-  await first.createAccount({ id: "owner-1", email: "registry@example.com", passwordHash: "salt:hash" });
+  await first.createAccount({ id: "owner-1", username: "registryowner", passwordHash: "salt:hash" });
+  await first.createAccount({ id: "legacy-owner", email: "legacy@example.com", passwordHash: "legacy-salt:legacy-hash" });
   await first.claimStore("owner-1", { id: "cafe-1", keyHash: "a".repeat(64), cafeName: "Encrypted Cafe" });
   assert.equal(await first.updatePasswordAndRevoke("owner-1", "new-salt:new-hash"), true);
   const encryptedObject = objects.get("owner-accounts/registry-v1.json");
   assert.match(encryptedObject, /"ciphertext"/);
-  assert.equal(encryptedObject.includes("registry@example.com"), false);
+  assert.equal(encryptedObject.includes("registryowner"), false);
+  assert.equal(encryptedObject.includes("legacy@example.com"), false);
   assert.equal(encryptedObject.includes("salt:hash"), false);
   await first.close();
 
   const restored = createB2AccountStore(options);
   await restored.initialize();
-  assert.equal((await restored.getAccountByEmail("registry@example.com")).passwordHash, "new-salt:new-hash");
+  assert.equal((await restored.getAccountByUsername("registryowner")).passwordHash, "new-salt:new-hash");
+  assert.equal((await restored.getAccountByUsername("legacy@example.com")).passwordHash, "legacy-salt:legacy-hash");
   assert.equal((await restored.getAccount("owner-1")).sessionVersion, 1);
   assert.equal((await restored.listStores("owner-1"))[0].cafeName, "Encrypted Cafe");
   await restored.close();
@@ -150,7 +153,7 @@ test("the B2 account registry is encrypted and survives a store restart", async 
   client.destroy();
 });
 
-test("owner registration and login create an authenticated session for a synced café", async (t) => {
+test("username registration and login create an authenticated session for a synced café", async (t) => {
   const baseUrl = await startDashboard(t);
   const health = await fetch(`${baseUrl}/api/health`).then((response) => response.json());
   assert.equal(health.accountStorage, "backblaze-b2");
@@ -159,27 +162,29 @@ test("owner registration and login create an authenticated session for a synced 
   const apiKey = makeKey();
   await syncStore(baseUrl, apiKey, "North Cafe");
 
-  const { response: registration, cookie } = await register(baseUrl, { apiKey, cafeName: "North Cafe" });
+  const invalidEmailAsNewUsername = await register(baseUrl, { username: "owner@example.com", apiKey });
+  assert.equal(invalidEmailAsNewUsername.response.status, 400);
+  const { response: registration, cookie } = await register(baseUrl, { username: "ownername", apiKey });
   assert.equal(registration.status, 201);
-  assert.equal((await registration.json()).email, "owner@example.com");
+  assert.equal((await registration.json()).username, "ownername");
   assert.equal((await accountFetch(baseUrl, cookie, "/api/auth/me")).status, 200);
 
   const wrongPassword = await fetch(`${baseUrl}/api/auth/login`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: "owner@example.com", password: "not the right password" }),
+    body: JSON.stringify({ username: "ownername", password: "not the right password" }),
   });
   assert.equal(wrongPassword.status, 401);
   const login = await fetch(`${baseUrl}/api/auth/login`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: " OWNER@EXAMPLE.COM ", password: "Secure owner password 1" }),
+    body: JSON.stringify({ username: " OWNERNAME ", password: "Secure owner password 1" }),
   });
   assert.equal(login.status, 200);
   const loginCookie = ownerCookie(login);
   assert.equal((await accountFetch(baseUrl, loginCookie, "/api/auth/me")).status, 200);
   assert.equal((await accountFetch(baseUrl, loginCookie, "/api/auth/logout", { method: "POST" })).status, 204);
   assert.equal((await accountFetch(baseUrl, loginCookie, "/api/auth/me")).status, 401);
-  const duplicateEmail = await register(baseUrl, { email: "owner@example.com", apiKey });
-  assert.equal(duplicateEmail.response.status, 409);
+  const duplicateUsername = await register(baseUrl, { username: "OWNERNAME", apiKey });
+  assert.equal(duplicateUsername.response.status, 409);
 });
 
 test("recovery proves possession of a claimed POS key and invalidates the old session", async (t) => {
@@ -190,20 +195,20 @@ test("recovery proves possession of a claimed POS key and invalidates the old se
 
   const rejected = await fetch(`${baseUrl}/api/auth/recover`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: "owner@example.com", apiKey: makeKey(), password: "New secure owner password" }),
+    body: JSON.stringify({ username: "ownername", apiKey: makeKey(), password: "New secure owner password" }),
   });
   assert.equal(rejected.status, 400);
 
   const recovery = await fetch(`${baseUrl}/api/auth/recover`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: "owner@example.com", apiKey, password: "New secure owner password" }),
+    body: JSON.stringify({ username: "ownername", apiKey, password: "New secure owner password" }),
   });
   assert.equal(recovery.status, 200);
   assert.equal((await accountFetch(baseUrl, cookie, "/api/auth/me")).status, 401);
   assert.equal((await accountFetch(baseUrl, ownerCookie(recovery), "/api/auth/me")).status, 200);
   const newLogin = await fetch(`${baseUrl}/api/auth/login`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: "owner@example.com", password: "New secure owner password" }),
+    body: JSON.stringify({ username: "ownername", password: "New secure owner password" }),
   });
   assert.equal(newLogin.status, 200);
 });
@@ -214,9 +219,9 @@ test("a café claim is visible only to its owner and cannot be claimed by anothe
   const keyTwo = makeKey();
   await syncStore(baseUrl, keyOne, "North Cafe");
   await syncStore(baseUrl, keyTwo, "South Cafe");
-  const first = await register(baseUrl, { email: "north@example.com", apiKey: keyOne });
+  const first = await register(baseUrl, { username: "northowner", apiKey: keyOne });
   assert.equal(first.response.status, 201);
-  const second = await register(baseUrl, { email: "south@example.com", apiKey: keyTwo });
+  const second = await register(baseUrl, { username: "southowner", apiKey: keyTwo });
   assert.equal(second.response.status, 201);
 
   const firstStores = await accountFetch(baseUrl, first.cookie, "/api/account/stores").then((response) => response.json());
@@ -249,7 +254,7 @@ test("account deletion releases the POS regeneration lock and revokes its sessio
   assert.equal((await accountFetch(baseUrl, owner.cookie, "/api/auth/me")).status, 401);
   assert.deepEqual(await fetch(statusUrl, { headers }).then((response) => response.json()), { locked: false });
 
-  const newOwner = await register(baseUrl, { email: "new-owner@example.com", apiKey });
+  const newOwner = await register(baseUrl, { username: "newowner", apiKey });
   assert.equal(newOwner.response.status, 201, "a released café can be claimed again");
 });
 

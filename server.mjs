@@ -167,8 +167,11 @@ function storageErrorMessage(error, operation) {
   return operation === "store" ? "Cloud snapshot could not be stored" : "Cloud snapshot could not be read";
 }
 
-function safeEmail(value) { return boundedText(value, 254).toLowerCase(); }
+function safeUsername(value) { return boundedText(value, 254).toLowerCase(); }
 function validEmail(value) { return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value); }
+function validUsername(value) { return value.length >= 3 && value.length <= 32 && /^[a-z0-9][a-z0-9._-]*[a-z0-9]$/.test(value); }
+function validLoginUsername(value) { return validUsername(value) || validEmail(value); }
+function accountUsername(account) { return safeUsername(account?.username || account?.email); }
 function validPassword(value) { return typeof value === "string" && value.length >= 12 && value.length <= 128; }
 function signSession(accountId, expiresAt, sessionVersion) { return crypto.createHmac("sha256", sessionSecret).update(`${accountId}.${expiresAt}.${sessionVersion}`).digest("base64url"); }
 function sessionCookie(value, maxAge) {
@@ -260,24 +263,24 @@ app.get("/api/health", (_req, res) => res.json({
 
 app.post("/api/auth/register", asyncRoute(async (req, res) => {
   if (!requireAccountServices(res)) return;
-  const email = safeEmail(req.body?.email);
+  const username = safeUsername(req.body?.username);
   const password = req.body?.password;
   const apiKey = safeString(req.body?.apiKey).trim();
-  if (!validEmail(email) || !validPassword(password) || apiKey.length < 24) {
-    return res.status(400).json({ message: "Provide a valid email, a password of at least 12 characters, and the POS API key for a synced café" });
+  if (!validUsername(username) || !validPassword(password) || apiKey.length < 24) {
+    return res.status(400).json({ message: "Provide a valid username (3-32 characters), a password of at least 12 characters, and the POS API key for a synced café" });
   }
   const record = await verifySnapshotKey(apiKey, res);
   if (!record) return;
   const passwordHash = await makePasswordHash(password);
   const accountId = crypto.randomUUID();
   try {
-    await accountStore.createAccount({ id: accountId, email, passwordHash });
-    await accountStore.claimStore(accountId, { id: crypto.randomUUID(), keyHash: hashKey(apiKey), cafeName: boundedText(req.body?.cafeName, 120) || boundedText(record.snapshot?.cafe?.name, 120) || "Airavoto Gaming" });
+    await accountStore.createAccount({ id: accountId, username, passwordHash });
+    await accountStore.claimStore(accountId, { id: crypto.randomUUID(), keyHash: hashKey(apiKey), cafeName: boundedText(record.snapshot?.cafe?.name, 120) || "Airavoto Gaming" });
     await issueSession(res, accountId);
-    res.status(201).json({ ok: true, email });
+    res.status(201).json({ ok: true, username });
   } catch (error) {
     await accountStore.deleteAccount(accountId).catch(() => {});
-    if (error?.code === "EMAIL_TAKEN") return res.status(409).json({ message: "An owner account already exists for this email" });
+    if (error?.code === "USERNAME_TAKEN") return res.status(409).json({ message: "An owner account already exists for this username" });
     if (claimError(res, error)) return;
     console.error("owner account registration failed", { name: error?.name || "Error", code: error?.code || "" });
     res.status(500).json({ message: "Could not create owner account" });
@@ -286,26 +289,26 @@ app.post("/api/auth/register", asyncRoute(async (req, res) => {
 
 app.post("/api/auth/login", asyncRoute(async (req, res) => {
   if (!requireAccountServices(res)) return;
-  const email = safeEmail(req.body?.email);
+  const username = safeUsername(req.body?.username);
   const password = req.body?.password;
-  if (!validEmail(email) || typeof password !== "string" || password.length > 128) return res.status(401).json({ message: "Email or password is incorrect" });
-  const account = await accountStore.getAccountByEmail(email);
-  if (!account || !await verifyPassword(password, account.passwordHash)) return res.status(401).json({ message: "Email or password is incorrect" });
+  if (!validLoginUsername(username) || typeof password !== "string" || password.length > 128) return res.status(401).json({ message: "Username or password is incorrect" });
+  const account = await accountStore.getAccountByUsername(username);
+  if (!account || !await verifyPassword(password, account.passwordHash)) return res.status(401).json({ message: "Username or password is incorrect" });
   await issueSession(res, account.id);
-  res.json({ ok: true, email: account.email });
+  res.json({ ok: true, username: accountUsername(account) });
 }));
 
 app.post("/api/auth/recover", asyncRoute(async (req, res) => {
   if (!requireAccountServices(res)) return;
-  const email = safeEmail(req.body?.email);
+  const username = safeUsername(req.body?.username);
   const apiKey = safeString(req.body?.apiKey).trim();
   const password = req.body?.password;
-  if (!validEmail(email) || apiKey.length < 24 || !validPassword(password)) return res.status(400).json({ message: "Provide your account email, a linked POS key, and a new password of at least 12 characters" });
-  const account = await accountStore.getAccountByEmail(email);
-  if (!account || !await accountStore.getClaimForAccount(account.id, hashKey(apiKey))) return res.status(400).json({ message: "Recovery could not be verified. Check the account email and a POS key already linked to that account." });
+  if (!validLoginUsername(username) || apiKey.length < 24 || !validPassword(password)) return res.status(400).json({ message: "Provide your username, a linked POS key, and a new password of at least 12 characters" });
+  const account = await accountStore.getAccountByUsername(username);
+  if (!account || !await accountStore.getClaimForAccount(account.id, hashKey(apiKey))) return res.status(400).json({ message: "Recovery could not be verified. Check the username and a POS key already linked to that account." });
   await accountStore.updatePasswordAndRevoke(account.id, await makePasswordHash(password));
   await issueSession(res, account.id);
-  res.json({ ok: true, email: account.email });
+  res.json({ ok: true, username: accountUsername(account) });
 }));
 
 app.post("/api/auth/logout", asyncRoute(async (req, res) => {
@@ -322,7 +325,7 @@ app.post("/api/auth/logout", asyncRoute(async (req, res) => {
 app.get("/api/auth/me", asyncRoute(async (req, res) => {
   const account = await requireAccount(req, res);
   if (!account) return;
-  res.json({ email: account.email });
+  res.json({ username: accountUsername(account) });
 }));
 
 app.get("/api/account/stores", asyncRoute(async (req, res) => {
